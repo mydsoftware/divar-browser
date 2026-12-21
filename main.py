@@ -270,19 +270,10 @@ class App(tk.Tk):
         ttk.Label(root, text="متن پیام").pack(anchor="w")
         self.message = tk.StringVar(value=self.config_data.get("message", "سلام"))
         ttk.Entry(root, textvariable=self.message).pack(fill="x", pady=(3, 9))
-        limit_frame = ttk.LabelFrame(root, text="تنظیم تعداد آگهی", padding=8)
-        limit_frame.pack(fill="x", pady=(0, 9))
-        ttk.Label(limit_frame, text="تعداد آگهی موردنظر شما:").pack(side="left")
-        self.ad_limit = tk.StringVar(value=str(self.config_data.get("max_ads_per_run", 10)))
-        ttk.Entry(limit_frame, textvariable=self.ad_limit, width=14).pack(side="left", padx=8)
-        ttk.Label(
-            limit_frame,
-            text="عدد دلخواه را وارد کنید؛ حتی پس از باز شدن Chrome قابل تغییر است."
-        ).pack(side="left", padx=6)
         bar = ttk.Frame(root)
         bar.pack(fill="x", pady=(0, 9))
         ttk.Button(bar, text="۱. اجرای Chrome", command=self.start).pack(side="left")
-        ttk.Button(bar, text="۲. جمع‌آوری آگهی‌ها", command=self.collect_ads).pack(side="left", padx=5)
+        ttk.Button(bar, text="۲. جمع‌آوری آگهی‌ها", command=self.open_collect_dialog).pack(side="left", padx=5)
         ttk.Button(bar, text="۳. شروع پردازش ترتیبی", command=lambda: self.commands.put(("process",))).pack(side="left")
         ttk.Button(bar, text="توقف", command=self.stop).pack(side="right")
         ttk.Label(root, text="آگهی‌های پیدا شده").pack(anchor="w")
@@ -307,36 +298,75 @@ class App(tk.Tk):
         if self.thread and self.thread.is_alive():
             self.status.set("Chrome از قبل اجرا شده است.")
             return
-        try:
-            ad_limit = int(self.ad_limit.get().strip())
-            if ad_limit < 1:
-                raise ValueError
-        except ValueError:
-            messagebox.showerror("تعداد نامعتبر", "تعداد آگهی باید یک عدد صحیح بزرگ‌تر از صفر باشد.")
-            return
         self.config_data["group_url"] = self.group.get().strip()
         self.config_data["message"] = self.message.get()
-        self.config_data["max_ads_per_run"] = ad_limit
         write_config(self.config_data)
         self.worker = BrowserWorker(self.events, self.commands, self.decisions, self.config_data)
         self.thread = threading.Thread(target=self.worker.run, daemon=True)
         self.thread.start()
 
-    def collect_ads(self):
-        try:
-            ad_limit = int(self.ad_limit.get().strip())
-            if ad_limit < 1:
-                raise ValueError
-        except ValueError:
-            messagebox.showerror(
-                "تعداد نامعتبر",
-                "تعداد آگهی باید یک عدد صحیح بزرگ‌تر از صفر باشد."
+    def open_collect_dialog(self):
+        if not self.thread or not self.thread.is_alive():
+            messagebox.showwarning(
+                "Chrome اجرا نشده",
+                "ابتدا دکمه «اجرای Chrome» را بزنید."
             )
             return
-        self.config_data["max_ads_per_run"] = ad_limit
-        write_config(self.config_data)
-        self.commands.put(("collect", ad_limit))
-        self.status.set(f"درخواست جمع‌آوری حداکثر {ad_limit} آگهی ثبت شد...")
+
+        dialog = tk.Toplevel(self)
+        dialog.title("تعیین تعداد آگهی")
+        dialog.transient(self)
+        dialog.resizable(False, False)
+        dialog.grab_set()
+
+        frame = ttk.Frame(dialog, padding=18)
+        frame.pack(fill="both", expand=True)
+
+        ttk.Label(
+            frame,
+            text="چند آگهی از این گروه استخراج شود؟",
+            font=("", 11, "bold")
+        ).pack(anchor="w", pady=(0, 10))
+
+        count_var = tk.StringVar(
+            value=str(self.config_data.get("max_ads_per_run", 10))
+        )
+        entry = ttk.Entry(frame, textvariable=count_var, width=24, justify="center")
+        entry.pack(fill="x", pady=(0, 12))
+        entry.focus_set()
+        entry.selection_range(0, tk.END)
+
+        def begin_collection():
+            try:
+                ad_limit = int(count_var.get().strip())
+                if ad_limit < 1:
+                    raise ValueError
+            except ValueError:
+                messagebox.showerror(
+                    "تعداد نامعتبر",
+                    "لطفاً یک عدد صحیح بزرگ‌تر از صفر وارد کنید.",
+                    parent=dialog
+                )
+                entry.focus_set()
+                return
+
+            self.config_data["max_ads_per_run"] = ad_limit
+            write_config(self.config_data)
+            self.commands.put(("collect", ad_limit))
+            self.status.set(f"در حال استخراج حداکثر {ad_limit} آگهی...")
+            dialog.destroy()
+
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x")
+        ttk.Button(
+            buttons, text="شروع استخراج", command=begin_collection
+        ).pack(side="right")
+        ttk.Button(
+            buttons, text="انصراف", command=dialog.destroy
+        ).pack(side="right", padx=(0, 8))
+
+        entry.bind("<Return>", lambda _event: begin_collection())
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
 
     def decide(self, decision):
         if not self.pending_approval:
