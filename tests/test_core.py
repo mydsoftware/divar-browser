@@ -96,11 +96,17 @@ class HistoryTests(unittest.TestCase):
             db_path = Path(temp_dir) / "history.sqlite"
             with patch.object(main, "DB", db_path):
                 history = main.History()
-                history.save("https://divar.ir/v/error1", "error", "temporary failure")
+                history.save("https://divar.ir/v/error1", "failed", "temporary failure")
                 self.assertFalse(history.exists("error1"))
+
+                history.save("https://divar.ir/v/check1", "needs_manual_check")
+                self.assertFalse(history.exists("check1"))
 
                 history.save("https://divar.ir/v/sent1", "send_clicked")
                 self.assertTrue(history.exists("sent1"))
+
+                history.save("https://divar.ir/v/confirmed1", "sent")
+                self.assertTrue(history.exists("confirmed1"))
 
                 history.save("https://divar.ir/v/skip1", "skipped")
                 self.assertTrue(history.exists("skip1"))
