@@ -150,5 +150,37 @@ class HistoryTests(unittest.TestCase):
                 history.close()
 
 
+class UniqueAdCollectionTests(unittest.TestCase):
+    def test_collects_more_than_nine_ads_for_common_target_sizes(self):
+        for target in (10, 20, 50):
+            with self.subTest(target=target):
+                seen = set()
+                links = [f"https://divar.ir/v/ad-{i}" for i in range(target)]
+                collected = main.collect_unique_ad_urls(links, seen, target)
+                self.assertEqual(len(collected), target)
+                self.assertEqual(len(seen), target)
+
+    def test_deduplicates_links_across_lazy_loaded_batches(self):
+        seen = set()
+        first = [f"https://divar.ir/v/ad-{i}" for i in range(10)]
+        second = [f"https://divar.ir/v/ad-{i}" for i in range(5, 15)]
+        self.assertEqual(len(main.collect_unique_ad_urls(first, seen, 20)), 10)
+        self.assertEqual(len(main.collect_unique_ad_urls(second, seen, 20)), 5)
+        self.assertEqual(len(seen), 15)
+
+    def test_ignores_non_ad_and_invalid_urls(self):
+        seen = set()
+        links = [
+            "https://divar.ir/s/dezful",
+            "https://example.com/v/not-divar",
+            "https://divar.ir/v/valid?ref=home",
+            "https://divar.ir/v/valid#details",
+        ]
+        self.assertEqual(
+            main.collect_unique_ad_urls(links, seen, 10),
+            ["https://divar.ir/v/valid"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
