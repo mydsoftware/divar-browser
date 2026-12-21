@@ -73,6 +73,23 @@ class CollectionLimitTests(unittest.TestCase):
         self.assertEqual(config["max_ads_per_run"], 10)
 
 
+class ConsentAllowlistTests(unittest.TestCase):
+    def test_only_explicitly_allowlisted_ad_is_authorized(self):
+        config = {"authorized_ad_ids": ["abc123", "xyz789"]}
+        self.assertTrue(main.is_authorized_ad("https://divar.ir/v/abc123", config))
+        self.assertFalse(main.is_authorized_ad("https://divar.ir/v/other", config))
+        self.assertFalse(main.is_authorized_ad("https://notdivar.ir/v/abc123", config))
+
+    def test_allowlist_accepts_comma_separated_config(self):
+        config = {"authorized_ad_ids": "abc123, xyz789"}
+        self.assertTrue(main.is_authorized_ad("https://divar.ir/v/xyz789", config))
+
+    def test_missing_allowlist_denies_all_ads(self):
+        self.assertFalse(main.is_authorized_ad(
+            "https://divar.ir/v/abc123", {"authorized_ad_ids": []}
+        ))
+
+
 class HistoryTests(unittest.TestCase):
     def test_only_completed_decisions_are_skipped(self):
         with tempfile.TemporaryDirectory() as temp_dir:
