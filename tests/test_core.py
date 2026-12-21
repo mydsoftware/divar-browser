@@ -215,6 +215,13 @@ class CollectionSafetyTests(unittest.TestCase):
             SimpleNamespace(url="https://divar.ir/v/search", status=503)
         ))
 
+    def test_worker_marks_rate_limit_and_does_not_retry(self):
+        worker = main.BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {})
+        worker._on_response(SimpleNamespace(
+            url="https://divar.ir/v/search", status=429
+        ))
+        self.assertTrue(worker.rate_limited.is_set())
+
     def test_collect_handles_virtualized_batches_of_more_than_nine_ads(self):
         # Each batch represents a virtualized list replacing most previously rendered cards.
         batches = []
