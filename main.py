@@ -120,6 +120,9 @@ class BrowserWorker:
             self.emit("status", "در حال پیمایش گروه و جمع‌آوری لینک‌ها...")
             seen, found = set(), []
             no_growth = 0
+            limit = int(self.config.get("max_ads_per_run", 10))
+            if limit < 1:
+                raise ValueError("تعداد آگهی باید حداقل ۱ باشد.")
             max_scrolls = int(self.config.get("max_scrolls", 100))
             for _ in range(max_scrolls):
                 if self.stop_event.is_set():
@@ -131,15 +134,18 @@ class BrowserWorker:
                     if valid_ad(clean) and clean not in seen:
                         seen.add(clean)
                         found.append(clean)
+                        if len(found) >= limit:
+                            break
+                if len(found) >= limit:
+                    break
                 no_growth = no_growth + 1 if len(found) == before else 0
                 if no_growth >= 5:
                     break
                 self.page.mouse.wheel(0, 1300)
                 self.page.wait_for_timeout(900)
-            limit = int(self.config.get("max_ads_per_run", 0))
-            self.ads = found[:limit] if limit > 0 else found
+            self.ads = found[:limit]
             self.emit("ads", self.ads)
-            self.emit("status", f"{len(self.ads)} آگهی پیدا شد. برای شروع، پردازش ترتیبی را بزنید.")
+            self.emit("status", f"{len(self.ads)} آگهی از سقف درخواستی {limit} پیدا شد. برای شروع، پردازش ترتیبی را بزنید.")
         except Exception as exc:
             self.emit("error", f"خطا در جمع‌آوری: {exc}")
 
@@ -236,7 +242,7 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Divar Browser — دستیار پیام دیوار")
-        self.geometry("900x660")
+        self.geometry("900x700")
         self.minsize(760, 540)
         self.events, self.commands, self.decisions = queue.Queue(), queue.Queue(), queue.Queue()
         self.worker = None
@@ -257,6 +263,9 @@ class App(tk.Tk):
         ttk.Label(root, text="متن پیام").pack(anchor="w")
         self.message = tk.StringVar(value=self.config_data.get("message", "سلام"))
         ttk.Entry(root, textvariable=self.message).pack(fill="x", pady=(3, 9))
+        ttk.Label(root, text="تعداد آگهی برای جست‌وجو").pack(anchor="w")
+        self.ad_limit = tk.StringVar(value=str(self.config_data.get("max_ads_per_run", 10)))
+        ttk.Entry(root, textvariable=self.ad_limit, width=12).pack(anchor="w", pady=(3, 9))
         bar = ttk.Frame(root)
         bar.pack(fill="x", pady=(0, 9))
         ttk.Button(bar, text="۱. اجرای Chrome", command=self.start).pack(side="left")
@@ -285,8 +294,16 @@ class App(tk.Tk):
         if self.thread and self.thread.is_alive():
             self.status.set("Chrome از قبل اجرا شده است.")
             return
+        try:
+            ad_limit = int(self.ad_limit.get().strip())
+            if ad_limit < 1:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror("تعداد نامعتبر", "تعداد آگهی باید یک عدد صحیح بزرگ‌تر از صفر باشد.")
+            return
         self.config_data["group_url"] = self.group.get().strip()
         self.config_data["message"] = self.message.get()
+        self.config_data["max_ads_per_run"] = ad_limit
         write_config(self.config_data)
         self.worker = BrowserWorker(self.events, self.commands, self.decisions, self.config_data)
         self.thread = threading.Thread(target=self.worker.run, daemon=True)
