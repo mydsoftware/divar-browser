@@ -4,3 +4,4 @@ __pycache__/
 chrome_profile/
 divar_assistant.db
 .pytest_cache/
+\nauthorized_ad_ids.txt\n
