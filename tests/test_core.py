@@ -78,7 +78,7 @@ class ConsentCreationWorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             extracted = Path(temp_dir) / "extracted_ad_ids.txt"
             authorized = Path(temp_dir) / "authorized_ad_ids.txt"
-            extracted.write_text("abc123\\nxyz789\\n", encoding="utf-8")
+            extracted.write_text("abc123\nxyz789\n", encoding="utf-8")
             self.assertFalse(main.create_authorized_from_extracted(
                 confirmed=False, extracted_path=extracted, authorized_path=authorized
             ))
@@ -91,7 +91,7 @@ class ConsentCreationWorkflowTests(unittest.TestCase):
     def test_new_extraction_clears_previous_authorization(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             authorized = Path(temp_dir) / "authorized_ad_ids.txt"
-            authorized.write_text("old_id\\n", encoding="utf-8")
+            authorized.write_text("old_id\n", encoding="utf-8")
             main.clear_authorized_ad_ids(authorized)
             self.assertFalse(authorized.exists())
 
