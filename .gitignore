@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.py[cod]
+chrome_profile/
+divar_assistant.db
+.pytest_cache/
