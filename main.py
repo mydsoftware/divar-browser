@@ -21,7 +21,6 @@ AD_IDS_FILE = ROOT / "extracted_ad_ids.txt"
 AUTHORIZED_AD_IDS_FILE = ROOT / "authorized_ad_ids.txt"
 AD_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
 
-
 CHAT_BUTTON_NAME = "چت"
 CHAT_URL_PATTERN = re.compile(r"^https?://(?:www\.)?divar\.ir/chat/[^/?#]+/?$")
 MESSAGE_COMPOSER_SELECTOR = 'textarea[placeholder="متنی بنویسید"]'
@@ -169,6 +168,7 @@ class BrowserWorker:
         self.page = None
         self.ads = []
         self.history = None
+        self.processing = False
 
     def emit(self, kind, value=None):
         self.events.put((kind, value))
@@ -191,16 +191,24 @@ class BrowserWorker:
                         cmd = self.commands.get(timeout=0.25)
                     except queue.Empty:
                         continue
+
                     if cmd[0] == "diagnose":
                         self.inspect_dom()
                     elif cmd[0] == "collect":
                         requested_limit = cmd[1] if len(cmd) > 1 else None
                         self.collect(requested_limit)
                     elif cmd[0] == "process":
-                        if not getattr(self, "processing", False):
+                        if not self.processing:
                             self.processing = True
                             try:
                                 self.process_all()
+                            finally:
+                                self.processing = False
+                    elif cmd[0] == "process_one":
+                        if not self.processing:
+                            self.processing = True
+                            try:
+                                self.process_one(cmd[1])
                             finally:
                                 self.processing = False
                     elif cmd[0] == "stop":
@@ -353,8 +361,23 @@ class BrowserWorker:
         if not self.ads:
             self.emit("status", "ابتدا آگهی‌ها را جمع‌آوری کنید.")
             return
-        total = len(self.ads)
-        for n, url in enumerate(self.ads, 1):
+        self.process_urls(self.ads)
+
+    def process_one(self, url):
+        if not url or url not in self.ads:
+            self.emit("status", "آگهی انتخاب‌شده در فهرست استخراج‌شده وجود ندارد.")
+            return
+        self.process_urls([url])
+
+    def process_urls(self, urls):
+        """Shared guarded processing path for one selected ad or the full extracted list."""
+        urls = list(dict.fromkeys(urls))
+        if not urls:
+            self.emit("status", "آگهی‌ای برای پردازش وجود ندارد.")
+            return
+
+        total = len(urls)
+        for n, url in enumerate(urls, 1):
             if self.stop_event.is_set():
                 break
             if not is_authorized_ad(url):
@@ -372,9 +395,8 @@ class BrowserWorker:
                     self.history.save(url, "needs_manual_check", "صفحه بازشده با آگهی انتخابی تطابق ندارد")
                     self.emit("progress", f"{n}/{total}: تطابق صفحه آگهی تأیید نشد؛ ارسال انجام نشد.")
                     continue
-                title = self.page.title()
-                # Confirmed from the user's live ad-page DOM report:
-                # the chat action is a button with the exact accessible name "چت".
+
+                # Confirmed from the user's live ad-page DOM report.
                 chat = self.page.get_by_role("button", name=CHAT_BUTTON_NAME, exact=True)
                 visible_chat = []
                 for i in range(chat.count()):
@@ -388,6 +410,7 @@ class BrowserWorker:
                     self.history.save(url, "needs_manual_check", "دکمه چت یکتا و قابل استفاده نبود")
                     self.emit("progress", f"{n}/{total}: دکمه چت یکتا شناسایی نشد؛ رد شد.")
                     continue
+
                 visible_chat[0].click(timeout=7000)
                 try:
                     self.page.wait_for_url(CHAT_URL_PATTERN, timeout=10000)
@@ -395,42 +418,54 @@ class BrowserWorker:
                     raise RuntimeError(
                         "پس از کلیک روی دکمه چت، صفحه مکالمه دیوار باز نشد."
                     ) from exc
+
                 self.page.wait_for_timeout(300)
                 if not CHAT_URL_PATTERN.fullmatch(self.page.url):
                     self.history.save(url, "needs_manual_check", "مسیر چت معتبر نیست")
                     self.emit("progress", f"{n}/{total}: مسیر چت معتبر نیست؛ ارسال انجام نشد.")
                     continue
+
                 field = self.composer()
                 if field is None:
                     self.history.save(url, "needs_manual_check", "کادر پیام یکتا پیدا نشد")
                     self.emit("progress", f"{n}/{total}: کادر پیام پیدا نشد؛ ارسال انجام نشد.")
                     continue
+
                 message = str(self.config.get("message", "")).strip()
                 if not message:
                     self.history.save(url, "failed", "متن پیام خالی است")
                     self.emit("progress", f"{n}/{total}: متن پیام خالی است؛ ارسال انجام نشد.")
                     continue
+
                 field.fill(message, timeout=5000)
                 if field.input_value(timeout=3000).strip() != message:
                     self.history.save(url, "needs_manual_check", "متن درج‌شده با متن تنظیم‌شده تطابق ندارد")
                     self.emit("progress", f"{n}/{total}: صحت متن پیام تأیید نشد؛ ارسال انجام نشد.")
                     continue
+
                 if self.stop_event.is_set():
                     break
+
                 self.send()
-                self.history.save(url, "send_clicked", f"ارسال خودکار از صفحه آگهی؛ chat_url={self.page.url}")
+                self.history.save(
+                    url, "send_clicked",
+                    f"ارسال خودکار از صفحه آگهی؛ chat_url={self.page.url}"
+                )
                 self.emit("progress", f"{n}/{total}: کلیک ارسال انجام شد؛ تحویل قطعی قابل تأیید نیست.")
+
                 delay = max(3, int(self.config.get("delay_seconds", 8)))
                 for _ in range(delay * 4):
                     if self.stop_event.is_set():
                         break
                     time.sleep(0.25)
+
             except PlaywrightTimeoutError:
                 self.history.save(url, "failed", "پایان مهلت انتظار")
                 self.emit("progress", f"{n}/{total}: زمان انتظار تمام شد؛ رد شد.")
             except Exception as exc:
                 self.history.save(url, "failed", str(exc))
                 self.emit("progress", f"{n}/{total}: خطا: {exc}")
+
         self.emit("finished", "پردازش فهرست تمام شد.")
 
 
@@ -439,7 +474,6 @@ class App(tk.Tk):
         super().__init__()
         self.title("Divar Browser — دستیار پیام دیوار")
         self.geometry("900x720")
-        # Keep the window usable on smaller laptop displays.
         self.minsize(560, 500)
         self.events, self.commands, self.decisions = queue.Queue(), queue.Queue(), queue.Queue()
         self.worker = None
@@ -475,7 +509,6 @@ class App(tk.Tk):
             row=3, column=0, columnspan=2, sticky="ew", pady=(3, 9)
         )
 
-        # A two-column button grid wraps naturally into a compact layout.
         bar = ttk.Frame(root)
         bar.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(0, 9))
         bar.columnconfigure(0, weight=1)
@@ -484,7 +517,6 @@ class App(tk.Tk):
         buttons = [
             ("۱. اجرای Chrome", self.start),
             ("۲. جمع‌آوری آگهی‌ها", self.open_collect_dialog),
-            ("۳. شروع پردازش ترتیبی", lambda: self.commands.put(("process",))),
             ("بررسی ساختار صفحه", lambda: self.commands.put(("diagnose",))),
             ("توقف", self.stop),
         ]
@@ -496,7 +528,7 @@ class App(tk.Tk):
                 pady=3,
             )
 
-        ttk.Label(root, text="آگهی‌های پیدا شده").grid(
+        ttk.Label(root, text="آگهی‌های پیدا شده (برای ارسال تکی، یک آگهی را انتخاب کنید)").grid(
             row=5, column=0, columnspan=2, sticky="w"
         )
 
@@ -505,7 +537,10 @@ class App(tk.Tk):
         list_frame.columnconfigure(0, weight=1)
         list_frame.rowconfigure(0, weight=1)
 
-        self.listbox = tk.Listbox(list_frame, height=10, activestyle="dotbox")
+        # exportselection=False keeps the selected ad highlighted when another control is clicked.
+        self.listbox = tk.Listbox(
+            list_frame, height=10, activestyle="dotbox", exportselection=False
+        )
         self.listbox.grid(row=0, column=0, sticky="nsew")
         list_scrollbar = ttk.Scrollbar(
             list_frame, orient="vertical", command=self.listbox.yview
@@ -513,13 +548,25 @@ class App(tk.Tk):
         list_scrollbar.grid(row=0, column=1, sticky="ns")
         self.listbox.configure(yscrollcommand=list_scrollbar.set)
 
+        # The two send actions intentionally sit directly below the ad list.
+        send_bar = ttk.Frame(root)
+        send_bar.grid(row=7, column=0, columnspan=2, sticky="ew", pady=(2, 6))
+        send_bar.columnconfigure(0, weight=1)
+        send_bar.columnconfigure(1, weight=1)
+        ttk.Button(
+            send_bar, text="ارسال پیام تکی", command=self.send_selected
+        ).grid(row=0, column=0, sticky="ew", padx=(0, 5))
+        ttk.Button(
+            send_bar, text="ارسال پیام گروهی", command=self.send_group
+        ).grid(row=0, column=1, sticky="ew", padx=(5, 0))
+
         self.status = tk.StringVar(value="آماده")
         status_label = ttk.Label(
             root, textvariable=self.status, relief="sunken",
             padding=8, anchor="w", justify="right",
         )
         status_label.grid(
-            row=7, column=0, columnspan=2, sticky="ew", pady=(4, 8)
+            row=8, column=0, columnspan=2, sticky="ew", pady=(4, 8)
         )
         status_label.bind(
             "<Configure>",
@@ -538,7 +585,7 @@ class App(tk.Tk):
             anchor="e",
         )
         note_label.grid(
-            row=8, column=0, columnspan=2, sticky="ew", pady=(4, 0)
+            row=9, column=0, columnspan=2, sticky="ew", pady=(4, 0)
         )
         note_label.bind(
             "<Configure>",
@@ -557,6 +604,55 @@ class App(tk.Tk):
         self.worker = BrowserWorker(self.events, self.commands, self.decisions, self.config_data)
         self.thread = threading.Thread(target=self.worker.run, daemon=True)
         self.thread.start()
+
+    def _worker_ready(self):
+        if not self.thread or not self.thread.is_alive():
+            messagebox.showwarning(
+                "Chrome اجرا نشده",
+                "ابتدا دکمه «اجرای Chrome» را بزنید."
+            )
+            return False
+        return True
+
+    def send_selected(self):
+        if not self._worker_ready():
+            return
+        selection = self.listbox.curselection()
+        if not selection:
+            messagebox.showwarning(
+                "انتخاب آگهی",
+                "ابتدا یک آگهی را از فهرست انتخاب کنید."
+            )
+            return
+        index = selection[0]
+        if index >= len(self.ads):
+            messagebox.showerror("خطا", "آگهی انتخاب‌شده معتبر نیست؛ دوباره استخراج کنید.")
+            return
+        self.config_data["message"] = self.message.get()
+        write_config(self.config_data)
+        self.worker.config["message"] = self.config_data["message"]
+        self.commands.put(("process_one", self.ads[index]))
+        self.status.set("ارسال تکی در صف پردازش قرار گرفت...")
+
+    def send_group(self):
+        if not self._worker_ready():
+            return
+        if not self.ads:
+            messagebox.showwarning("فهرست خالی", "ابتدا آگهی‌ها را جمع‌آوری کنید.")
+            return
+        if not messagebox.askyesno(
+            "تأیید ارسال گروهی",
+            f"درخواست پردازش تمام {len(self.ads)} آگهی ثبت شود؟\n\n"
+            "ارسال فقط برای آگهی‌هایی انجام می‌شود که رضایت آن‌ها تأیید شده "
+            "و قبلاً در سابقه ارسال نشده باشند.",
+            parent=self,
+        ):
+            return
+        self.config_data["message"] = self.message.get()
+        write_config(self.config_data)
+        self.worker.config["message"] = self.config_data["message"]
+        self.commands.put(("process",))
+        self.status.set("ارسال گروهی در صف پردازش قرار گرفت...")
 
     def open_collect_dialog(self):
         if not self.thread or not self.thread.is_alive():
