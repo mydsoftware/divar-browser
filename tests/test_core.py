@@ -74,20 +74,42 @@ class CollectionLimitTests(unittest.TestCase):
 
 
 class ConsentAllowlistTests(unittest.TestCase):
-    def test_only_explicitly_allowlisted_ad_is_authorized(self):
-        config = {"authorized_ad_ids": ["abc123", "xyz789"]}
-        self.assertTrue(main.is_authorized_ad("https://divar.ir/v/abc123", config))
-        self.assertFalse(main.is_authorized_ad("https://divar.ir/v/other", config))
-        self.assertFalse(main.is_authorized_ad("https://notdivar.ir/v/abc123", config))
+    def test_reads_one_valid_id_per_line_and_deduplicates(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "authorized_ad_ids.txt"
+            path.write_text(
+                "# confirmed contacts\\nabc123\\n\\n xyz789 \\nabc123\\ninvalid id\\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(main.authorized_ad_ids(path), {"abc123", "xyz789"})
 
-    def test_allowlist_accepts_comma_separated_config(self):
-        config = {"authorized_ad_ids": "abc123, xyz789"}
-        self.assertTrue(main.is_authorized_ad("https://divar.ir/v/xyz789", config))
+    def test_missing_file_denies_all_ads(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "missing.txt"
+            self.assertEqual(main.authorized_ad_ids(path), set())
+            self.assertFalse(main.is_authorized_ad(
+                "https://divar.ir/v/abc123", path
+            ))
 
-    def test_missing_allowlist_denies_all_ads(self):
-        self.assertFalse(main.is_authorized_ad(
-            "https://divar.ir/v/abc123", {"authorized_ad_ids": []}
-        ))
+    def test_empty_file_denies_all_ads(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "authorized_ad_ids.txt"
+            path.write_text("", encoding="utf-8")
+            self.assertEqual(main.authorized_ad_ids(path), set())
+
+    def test_only_file_allowlisted_ad_is_authorized(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "authorized_ad_ids.txt"
+            path.write_text("abc123\\n", encoding="utf-8")
+            self.assertTrue(main.is_authorized_ad(
+                "https://divar.ir/v/abc123", path
+            ))
+            self.assertFalse(main.is_authorized_ad(
+                "https://divar.ir/v/other", path
+            ))
+            self.assertFalse(main.is_authorized_ad(
+                "https://notdivar.ir/v/abc123", path
+            ))
 
 
 class HistoryTests(unittest.TestCase):
