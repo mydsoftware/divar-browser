@@ -417,11 +417,16 @@ class BrowserWorker:
                     ):
                         break
 
+            if self.stop_event.is_set():
+                stopped_by_user = True
+            if self.rate_limited.is_set():
+                stopped_by_rate_limit = True
+
             self.ads = found[:limit]
             save_extracted_ad_ids(self.ads)
             self.emit("ads", self.ads)
 
-            if stopped_by_rate_limit or self.rate_limited.is_set():
+            if stopped_by_rate_limit:
                 self.emit("status", f"به دلیل دریافت HTTP 429، استخراج بدون تلاش مجدد متوقف شد؛ {len(self.ads)} آگهی ذخیره شد.")
                 self.emit("collection_stopped", "http_429")
             elif stopped_by_user:
