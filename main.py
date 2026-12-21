@@ -1,0 +1,305 @@
+from __future__ import annotations
+
+import json
+import queue
+import re
+import sqlite3
+import threading
+import time
+import tkinter as tk
+from pathlib import Path
+from tkinter import messagebox, ttk
+from urllib.parse import urlparse
+
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
+
+ROOT = Path(__file__).resolve().parent
+CONFIG = ROOT / "config.json"
+DB = ROOT / "divar_assistant.db"
+
+
+def read_config():
+    return json.loads(CONFIG.read_text(encoding="utf-8"))
+
+
+def write_config(data):
+    CONFIG.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def valid_ad(url):
+    p = urlparse(url)
+    return p.scheme in ("http", "https") and p.netloc.endswith("divar.ir") and p.path.startswith("/v/")
+
+
+def identifier(url):
+    return urlparse(url).path.rstrip("/").split("/")[-1]
+
+
+class History:
+    def __init__(self):
+        self.db = sqlite3.connect(DB)
+        self.db.execute("""CREATE TABLE IF NOT EXISTS ads (
+            ad_id TEXT PRIMARY KEY, url TEXT NOT NULL, status TEXT NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, note TEXT)""")
+        self.db.commit()
+
+    def exists(self, ad_id):
+        return self.db.execute("SELECT 1 FROM ads WHERE ad_id=?", (ad_id,)).fetchone() is not None
+
+    def save(self, url, status, note=""):
+        self.db.execute("""INSERT INTO ads(ad_id,url,status,note)
+            VALUES(?,?,?,?) ON CONFLICT(ad_id) DO UPDATE SET
+            url=excluded.url,status=excluded.status,
+            updated_at=CURRENT_TIMESTAMP,note=excluded.note""",
+            (identifier(url), url, status, note))
+        self.db.commit()
+
+    def close(self):
+        self.db.close()
+
+
+class BrowserWorker:
+    def __init__(self, events, commands, config):
+        self.events, self.commands, self.config = events, commands, config
+        self.stop_event = threading.Event()
+        self.page = None
+        self.ads = []
+        self.history = History()
+
+    def emit(self, kind, value=None):
+        self.events.put((kind, value))
+
+    def run(self):
+        try:
+            profile = ROOT / self.config.get("profile_dir", "chrome_profile")
+            profile.mkdir(exist_ok=True)
+            with sync_playwright() as p:
+                context = p.chromium.launch_persistent_context(
+                    user_data_dir=str(profile), channel="chrome", headless=False,
+                    viewport={"width": 1365, "height": 900}, args=["--start-maximized"])
+                self.page = context.pages[0] if context.pages else context.new_page()
+                self.page.goto(self.config["group_url"], wait_until="domcontentloaded", timeout=60000)
+                self.emit("status", "Chrome باز شد. در صورت نیاز وارد دیوار شوید؛ سپس جمع‌آوری آگهی‌ها را بزنید.")
+                while not self.stop_event.is_set():
+                    try:
+                        cmd = self.commands.get(timeout=0.25)
+                    except queue.Empty:
+                        continue
+                    if cmd[0] == "collect":
+                        self.collect()
+                    elif cmd[0] == "process":
+                        self.process_all()
+                    elif cmd[0] == "approve":
+                        # Approval is consumed by process_all while it is waiting.
+                        self.commands.put(cmd)
+                        time.sleep(0.1)
+                    elif cmd[0] == "stop":
+                        self.stop_event.set()
+                context.close()
+        except Exception as exc:
+            self.emit("error", str(exc))
+        finally:
+            self.history.close()
+            self.emit("status", "برنامه متوقف شد.")
+
+    def collect(self):
+        try:
+            self.emit("status", "در حال پیمایش گروه و جمع‌آوری لینک‌ها...")
+            seen, found = set(), []
+            for _ in range(int(self.config.get("max_scrolls", 12))):
+                if self.stop_event.is_set():
+                    return
+                links = self.page.locator('a[href*="/v/"]').evaluate_all("(els) => els.map(a => a.href)")
+                for link in links:
+                    clean = link.split("?")[0].split("#")[0]
+                    if valid_ad(clean) and clean not in seen:
+                        seen.add(clean)
+                        found.append(clean)
+                self.page.mouse.wheel(0, 1300)
+                self.page.wait_for_timeout(850)
+            self.ads = found[:int(self.config.get("max_ads_per_run", 30))]
+            self.emit("ads", self.ads)
+            self.emit("status", f"{len(self.ads)} آگهی پیدا شد. برای شروع، پردازش ترتیبی را بزنید.")
+        except Exception as exc:
+            self.emit("error", f"خطا در جمع‌آوری: {exc}")
+
+    def composer(self):
+        for selector in ("textarea", '[contenteditable="true"]', 'input[type="text"]'):
+            loc = self.page.locator(selector)
+            for i in range(loc.count()):
+                item = loc.nth(i)
+                try:
+                    if item.is_visible() and item.is_enabled():
+                        return item
+                except Exception:
+                    pass
+        return None
+
+    def send(self):
+        buttons = self.page.get_by_role("button", name=re.compile("ارسال"))
+        visible = []
+        for i in range(buttons.count()):
+            b = buttons.nth(i)
+            try:
+                if b.is_visible() and b.is_enabled():
+                    visible.append(b)
+            except Exception:
+                pass
+        if len(visible) != 1:
+            raise RuntimeError("دکمه ارسال به‌صورت یکتا پیدا نشد؛ ارسال انجام نشد.")
+        visible[0].click(timeout=5000)
+        self.page.wait_for_timeout(700)
+
+    def process_all(self):
+        if not self.ads:
+            self.emit("status", "ابتدا آگهی‌ها را جمع‌آوری کنید.")
+            return
+        total = len(self.ads)
+        for n, url in enumerate(self.ads, 1):
+            if self.stop_event.is_set():
+                break
+            if self.history.exists(identifier(url)):
+                self.emit("progress", f"{n}/{total}: آگهی قبلاً ثبت شده و رد شد.")
+                continue
+            try:
+                self.emit("progress", f"{n}/{total}: باز کردن آگهی...")
+                self.page.goto(url, wait_until="domcontentloaded", timeout=60000)
+                self.page.wait_for_timeout(1000)
+                title = self.page.title()
+                chat = self.page.get_by_text(re.compile("^چت$"), exact=True)
+                if chat.count() != 1:
+                    self.history.save(url, "needs_manual_check", "گزینه چت یکتا نبود")
+                    self.emit("progress", f"{n}/{total}: گزینه چت شناسایی نشد؛ رد شد.")
+                    continue
+                chat.click(timeout=7000)
+                self.page.wait_for_timeout(900)
+                field = self.composer()
+                if field is None:
+                    self.history.save(url, "needs_manual_check", "کادر پیام پیدا نشد")
+                    self.emit("progress", f"{n}/{total}: کادر پیام پیدا نشد؛ رد شد.")
+                    continue
+                message = self.config.get("message", "سلام")
+                field.fill(message, timeout=5000)
+                self.emit("approval", {"n": n, "total": total, "url": url, "title": title, "message": message})
+                decision = None
+                while not self.stop_event.is_set() and decision is None:
+                    try:
+                        cmd = self.commands.get(timeout=0.25)
+                        if cmd[0] in ("approve", "skip", "stop"):
+                            decision = cmd[0]
+                    except queue.Empty:
+                        pass
+                if decision == "approve":
+                    self.send()
+                    self.history.save(url, "send_clicked", "ارسال پس از تأیید کاربر")
+                    self.emit("progress", f"{n}/{total}: کلیک ارسال انجام شد.")
+                elif decision == "skip":
+                    self.history.save(url, "skipped", "رد توسط کاربر")
+                    self.emit("progress", f"{n}/{total}: کاربر آگهی را رد کرد.")
+                elif decision == "stop":
+                    self.stop_event.set()
+                delay = max(3, int(self.config.get("delay_seconds", 8)))
+                for _ in range(delay * 4):
+                    if self.stop_event.is_set():
+                        break
+                    time.sleep(0.25)
+            except PlaywrightTimeoutError:
+                self.history.save(url, "error", "پایان مهلت انتظار")
+                self.emit("progress", f"{n}/{total}: زمان انتظار تمام شد؛ رد شد.")
+            except Exception as exc:
+                self.history.save(url, "error", str(exc))
+                self.emit("progress", f"{n}/{total}: خطا: {exc}")
+        self.emit("finished", "پردازش فهرست تمام شد.")
+
+
+class App(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("Divar Browser — دستیار پیام دیوار")
+        self.geometry("900x660")
+        self.minsize(760, 540)
+        self.events, self.commands = queue.Queue(), queue.Queue()
+        self.worker = None
+        self.thread = None
+        self.ads = []
+        self.config_data = read_config()
+        self.build()
+        self.protocol("WM_DELETE_WINDOW", self.close)
+        self.after(150, self.poll)
+
+    def build(self):
+        root = ttk.Frame(self, padding=12)
+        root.pack(fill="both", expand=True)
+        ttk.Label(root, text="لینک گروه دیوار").pack(anchor="w")
+        self.group = tk.StringVar(value=self.config_data["group_url"])
+        ttk.Entry(root, textvariable=self.group).pack(fill="x", pady=(3, 9))
+        ttk.Label(root, text="متن پیام").pack(anchor="w")
+        self.message = tk.StringVar(value=self.config_data.get("message", "سلام"))
+        ttk.Entry(root, textvariable=self.message).pack(fill="x", pady=(3, 9))
+        bar = ttk.Frame(root)
+        bar.pack(fill="x", pady=(0, 9))
+        ttk.Button(bar, text="۱. اجرای Chrome", command=self.start).pack(side="left")
+        ttk.Button(bar, text="۲. جمع‌آوری آگهی‌ها", command=lambda: self.commands.put(("collect",))).pack(side="left", padx=5)
+        ttk.Button(bar, text="۳. شروع پردازش ترتیبی", command=lambda: self.commands.put(("process",))).pack(side="left")
+        ttk.Button(bar, text="توقف", command=lambda: self.commands.put(("stop",))).pack(side="right")
+        ttk.Label(root, text="آگهی‌های پیدا شده").pack(anchor="w")
+        self.listbox = tk.Listbox(root, height=16)
+        self.listbox.pack(fill="both", expand=True, pady=4)
+        self.status = tk.StringVar(value="آماده")
+        ttk.Label(root, textvariable=self.status, relief="sunken", padding=8).pack(fill="x", pady=(4, 8))
+        panel = ttk.LabelFrame(root, text="تأیید مستقل هر پیام", padding=9)
+        panel.pack(fill="x")
+        self.approval = tk.StringVar(value="هنوز آگهی‌ای برای تأیید وجود ندارد.")
+        ttk.Label(panel, textvariable=self.approval, wraplength=840).pack(anchor="w")
+        actions = ttk.Frame(panel)
+        actions.pack(fill="x", pady=(8, 0))
+        ttk.Button(actions, text="تأیید و ارسال همین پیام", command=lambda: self.commands.put(("approve",))).pack(side="left")
+        ttk.Button(actions, text="رد آگهی و رفتن به بعدی", command=lambda: self.commands.put(("skip",))).pack(side="left", padx=8)
+
+    def start(self):
+        if self.thread and self.thread.is_alive():
+            self.status.set("Chrome از قبل اجرا شده است.")
+            return
+        self.config_data["group_url"] = self.group.get().strip()
+        self.config_data["message"] = self.message.get()
+        write_config(self.config_data)
+        self.worker = BrowserWorker(self.events, self.commands, self.config_data)
+        self.thread = threading.Thread(target=self.worker.run, daemon=True)
+        self.thread.start()
+
+    def poll(self):
+        try:
+            while True:
+                kind, value = self.events.get_nowait()
+                if kind in ("status", "progress", "finished"):
+                    self.status.set(value)
+                elif kind == "ads":
+                    self.ads = value
+                    self.listbox.delete(0, tk.END)
+                    for url in value:
+                        self.listbox.insert(tk.END, url)
+                elif kind == "approval":
+                    self.approval.set(
+                        f"آگهی {value['n']} از {value['total']}\\n{value['title']}\\n"
+                        f"{value['url']}\\nپیام: {value['message']}"
+                    )
+                    self.status.set("منتظر تأیید شما برای همین آگهی است.")
+                elif kind == "error":
+                    self.status.set(value)
+                    messagebox.showerror("خطا", value)
+        except queue.Empty:
+            pass
+        self.after(150, self.poll)
+
+    def close(self):
+        if self.thread and self.thread.is_alive():
+            if not messagebox.askyesno("خروج", "عملیات متوقف و برنامه بسته شود؟"):
+                return
+            self.commands.put(("stop",))
+            self.after(600, self.destroy)
+        else:
+            self.destroy()
+
+
+if __name__ == "__main__":
+    App().mainloop()
