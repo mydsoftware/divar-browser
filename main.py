@@ -265,8 +265,8 @@ class BrowserWorker:
             self.ads = found[:limit]
             save_extracted_ad_ids(self.ads)
             self.emit("ads", self.ads)
-            self.emit("collection_complete", len(self.ads))
             self.emit("status", f"{len(self.ads)} آگهی پیدا شد؛ برای تأیید فهرست رضایت، پیام تأیید را بررسی کنید.")
+            self.emit("collection_complete", len(self.ads))
         except Exception as exc:
             save_extracted_ad_ids(found)
             self.emit("error", f"خطا در جمع‌آوری: {exc}")
