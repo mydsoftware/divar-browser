@@ -138,6 +138,8 @@ def is_authorized_ad(url, file_path=None):
 def collect_unique_ad_urls(links, seen=None, limit=None):
     """Normalize visible Divar links and return only new unique ad URLs."""
     seen = seen if seen is not None else set()
+    if limit is not None and limit <= 0:
+        return []
     collected = []
     for link in links:
         clean = str(link).split("?")[0].split("#")[0]
@@ -147,6 +149,93 @@ def collect_unique_ad_urls(links, seen=None, limit=None):
             if limit is not None and len(collected) >= limit:
                 break
     return collected
+
+
+def should_finish_collection(found_count, limit, at_bottom, no_growth, bottom_no_growth,
+                             max_no_growth=6, bottom_confirmations=2):
+    """Bound collection when the target is met or the listing has genuinely stopped growing."""
+    if found_count >= limit:
+        return True
+    if no_growth >= max_no_growth:
+        return True
+    return bool(at_bottom and bottom_no_growth >= bottom_confirmations)
+
+
+def is_divar_rate_limit_response(response):
+    """Return True only for HTTP 429 responses originating from a Divar host."""
+    try:
+        host = (urlparse(response.url).hostname or "").lower()
+        return response.status == 429 and (host == "divar.ir" or host.endswith(".divar.ir"))
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
+_LISTING_STATE_JS = """() => {
+    const root = document.scrollingElement || document.documentElement;
+    const candidates = [root, ...document.querySelectorAll('*')].filter((el) => {
+        if (!el || !el.clientHeight || el.scrollHeight <= el.clientHeight + 40) return false;
+        if (el === root) return true;
+        const overflow = getComputedStyle(el).overflowY;
+        return overflow === 'auto' || overflow === 'scroll' || overflow === 'overlay';
+    });
+    const ranked = candidates.map((el) => ({
+        el,
+        links: el.querySelectorAll('a[href*="/v/"]').length,
+        range: el.scrollHeight - el.clientHeight
+    })).sort((a, b) => (b.links - a.links) * 100000 + (b.range - a.range));
+    const target = (ranked[0] && ranked[0].el) || root;
+    const top = target.scrollTop || 0;
+    const height = target.scrollHeight || root.scrollHeight;
+    const client = target.clientHeight || window.innerHeight;
+    const links = Array.from(document.querySelectorAll('a[href*="/v/"]'))
+        .map((a) => a.href);
+    return {
+        links,
+        top,
+        height,
+        client,
+        atBottom: top + client >= height - 12,
+        targetIsDocument: target === root
+    };
+}"""
+
+
+_SCROLL_LISTING_JS = """() => {
+    const root = document.scrollingElement || document.documentElement;
+    const candidates = [root, ...document.querySelectorAll('*')].filter((el) => {
+        if (!el || !el.clientHeight || el.scrollHeight <= el.clientHeight + 40) return false;
+        if (el === root) return true;
+        const overflow = getComputedStyle(el).overflowY;
+        return overflow === 'auto' || overflow === 'scroll' || overflow === 'overlay';
+    });
+    const ranked = candidates.map((el) => ({
+        el,
+        links: el.querySelectorAll('a[href*="/v/"]').length,
+        range: el.scrollHeight - el.clientHeight
+    })).sort((a, b) => (b.links - a.links) * 100000 + (b.range - a.range));
+    const target = (ranked[0] && ranked[0].el) || root;
+    const before = target.scrollTop || 0;
+    const amount = Math.max(500, Math.floor((target.clientHeight || window.innerHeight) * 0.78));
+    if (target === root) window.scrollBy(0, amount);
+    else target.scrollBy(0, amount);
+    const top = target.scrollTop || 0;
+    const height = target.scrollHeight || root.scrollHeight;
+    const client = target.clientHeight || window.innerHeight;
+    return {
+        moved: top > before,
+        top,
+        height,
+        client,
+        atBottom: top + client >= height - 12
+    };
+}"""
+
+
+_WAIT_FOR_NEW_LINK_JS = """(known) => {
+    const normalize = (value) => value.split('?')[0].split('#')[0];
+    return Array.from(document.querySelectorAll('a[href*="/v/"]'))
+        .some((a) => !known.includes(normalize(a.href)));
+}"""
 
 
 class History:
@@ -183,6 +272,7 @@ class BrowserWorker:
         self.ads = []
         self.history = None
         self.processing = False
+        self.rate_limited = threading.Event()
 
     def emit(self, kind, value=None):
         self.events.put((kind, value))
@@ -198,6 +288,7 @@ class BrowserWorker:
                     user_data_dir=str(profile), channel="chrome", headless=False,
                     viewport={"width": 1365, "height": 900}, args=["--start-maximized"])
                 self.page = context.pages[0] if context.pages else context.new_page()
+                self.page.on("response", self._on_response)
                 self.page.goto(self.config["group_url"], wait_until="domcontentloaded", timeout=60000)
                 self.emit("status", "Chrome باز شد. در صورت نیاز وارد دیوار شوید؛ سپس جمع‌آوری آگهی‌ها را بزنید.")
                 while not self.stop_event.is_set():
@@ -236,55 +327,113 @@ class BrowserWorker:
                 self.history = None
             self.emit("status", "برنامه متوقف شد.")
 
+    def _on_response(self, response):
+        if is_divar_rate_limit_response(response):
+            self.rate_limited.set()
+
+    def _read_listing_state(self):
+        return self.page.evaluate(_LISTING_STATE_JS)
+
+    def _scroll_listing(self):
+        return self.page.evaluate(_SCROLL_LISTING_JS)
+
     def collect(self, requested_limit=None):
         seen, found = set(), []
-        # A previous approval must never carry over to a new extraction.
         try:
             clear_authorized_ad_ids()
         except RuntimeError as exc:
             self.emit("error", str(exc))
             return
-        # Every extraction starts a fresh export; previous IDs are never retained.
         save_extracted_ad_ids(found)
         try:
-            self.emit("status", "در حال پیمایش گروه و جمع‌آوری لینک‌ها...")
-            no_growth = 0
             limit = int(
                 requested_limit
                 if requested_limit is not None
                 else self.config.get("max_ads_per_run", 10)
             )
-            self.config["max_ads_per_run"] = limit
-            write_config(self.config)
             if limit < 1:
                 raise ValueError("تعداد آگهی باید حداقل ۱ باشد.")
-            max_scrolls = int(self.config.get("max_scrolls", 100))
+            max_scrolls = max(1, min(500, int(self.config.get("max_scrolls", 100))))
+            self.config["max_ads_per_run"] = limit
+            self.config["max_scrolls"] = max_scrolls
+            write_config(self.config)
+            if self.rate_limited.is_set():
+                self.emit("status", "دیوار پاسخ HTTP 429 داده است؛ برای رعایت محدودیت، استخراج متوقف شد.")
+                return
+
+            self.emit("status", "در حال پیمایش فهرست آگهی‌ها...")
+            no_growth = 0
+            bottom_no_growth = 0
+            stopped_by_user = False
+            stopped_by_rate_limit = False
+
             for _ in range(max_scrolls):
                 if self.stop_event.is_set():
-                    save_extracted_ad_ids(found)
-                    self.ads = found[:limit]
-                    self.emit("ads", self.ads)
-                    self.emit("status", f"استخراج متوقف شد؛ {len(self.ads)} شناسه ذخیره شد.")
-                    return
+                    stopped_by_user = True
+                    break
+                if self.rate_limited.is_set():
+                    stopped_by_rate_limit = True
+                    break
+
+                state = self._read_listing_state()
+                links = state.get("links", [])
                 before = len(found)
-                links = self.page.locator('a[href*="/v/"]').evaluate_all("(els) => els.map(a => a.href)")
                 found.extend(collect_unique_ad_urls(links, seen, limit - len(found)))
-                # Keep the export current even if the run is interrupted later.
+                grew = len(found) > before
                 save_extracted_ad_ids(found)
-                if len(found) >= limit:
+
+                no_growth = 0 if grew else no_growth + 1
+                if state.get("atBottom") and not grew:
+                    bottom_no_growth += 1
+                elif grew or not state.get("atBottom"):
+                    bottom_no_growth = 0
+
+                if should_finish_collection(
+                    len(found), limit, bool(state.get("atBottom")),
+                    no_growth, bottom_no_growth
+                ):
                     break
-                no_growth = no_growth + 1 if len(found) == before else 0
-                if no_growth >= 5:
+
+                scroll_state = self._scroll_listing()
+                if self.rate_limited.is_set():
+                    stopped_by_rate_limit = True
                     break
-                self.page.mouse.wheel(0, 1300)
-                self.page.wait_for_timeout(900)
+
+                # Wait for new DOM content instead of relying only on a fixed sleep.
+                try:
+                    self.page.wait_for_function(
+                        _WAIT_FOR_NEW_LINK_JS,
+                        arg=list(seen),
+                        timeout=2200,
+                    )
+                except PlaywrightTimeoutError:
+                    pass
+                self.page.wait_for_timeout(250)
+
+                if not scroll_state.get("moved") and scroll_state.get("atBottom"):
+                    bottom_no_growth += 1
+                    if should_finish_collection(
+                        len(found), limit, True, no_growth, bottom_no_growth
+                    ):
+                        break
+
             self.ads = found[:limit]
             save_extracted_ad_ids(self.ads)
             self.emit("ads", self.ads)
-            self.emit("status", f"{len(self.ads)} آگهی پیدا شد؛ برای تأیید فهرست رضایت، پیام تأیید را بررسی کنید.")
-            self.emit("collection_complete", len(self.ads))
+
+            if stopped_by_rate_limit or self.rate_limited.is_set():
+                self.emit("status", f"به دلیل دریافت HTTP 429، استخراج بدون تلاش مجدد متوقف شد؛ {len(self.ads)} آگهی ذخیره شد.")
+                self.emit("collection_stopped", "http_429")
+            elif stopped_by_user:
+                self.emit("status", f"استخراج به درخواست کاربر متوقف شد؛ {len(self.ads)} آگهی ذخیره شد.")
+                self.emit("collection_stopped", "user")
+            else:
+                self.emit("status", f"{len(self.ads)} آگهی پیدا شد؛ برای تأیید فهرست رضایت، پیام تأیید را بررسی کنید.")
+                self.emit("collection_complete", len(self.ads))
         except Exception as exc:
             save_extracted_ad_ids(found)
+            self.ads = found[:limit] if "limit" in locals() else found
+            self.emit("ads", self.ads)
             self.emit("error", f"خطا در جمع‌آوری: {exc}")
 
     def inspect_dom(self):
@@ -379,6 +528,9 @@ class BrowserWorker:
 
     def process_urls(self, urls):
         """Shared guarded processing path for one selected ad or the full extracted list."""
+        if self.rate_limited.is_set():
+            self.emit("status", "به دلیل دریافت HTTP 429، پردازش متوقف شد و تلاش مجدد انجام نشد.")
+            return
         urls = list(dict.fromkeys(urls))
         if not urls:
             self.emit("status", "آگهی‌ای برای پردازش وجود ندارد.")
@@ -386,7 +538,7 @@ class BrowserWorker:
 
         total = len(urls)
         for n, url in enumerate(urls, 1):
-            if self.stop_event.is_set():
+            if self.stop_event.is_set() or self.rate_limited.is_set():
                 break
             if not is_authorized_ad(url):
                 self.history.save(url, "needs_manual_check", "شناسه آگهی در فهرست مخاطبان دارای رضایت نیست")
