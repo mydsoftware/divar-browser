@@ -381,12 +381,6 @@ class App(tk.Tk):
         ttk.Label(root, text="متن پیام").pack(anchor="w")
         self.message = tk.StringVar(value=self.config_data.get("message", "سلام"))
         ttk.Entry(root, textvariable=self.message).pack(fill="x", pady=(3, 9))
-        ttk.Label(root, text="شناسه آگهی‌های دارای رضایت (با ویرگول جدا کنید)").pack(anchor="w")
-        saved_ids = self.config_data.get("authorized_ad_ids", [])
-        if isinstance(saved_ids, (list, tuple, set)):
-            saved_ids = ", ".join(str(item) for item in saved_ids)
-        self.authorized_ids = tk.StringVar(value=str(saved_ids))
-        ttk.Entry(root, textvariable=self.authorized_ids).pack(fill="x", pady=(3, 9))
         bar = ttk.Frame(root)
         bar.pack(fill="x", pady=(0, 9))
         ttk.Button(bar, text="۱. اجرای Chrome", command=self.start).pack(side="left")
@@ -412,9 +406,6 @@ class App(tk.Tk):
             return
         self.config_data["group_url"] = self.group.get().strip()
         self.config_data["message"] = self.message.get()
-        self.config_data["authorized_ad_ids"] = sorted({
-            item.strip() for item in self.authorized_ids.get().split(",") if item.strip()
-        })
         write_config(self.config_data)
         self.worker = BrowserWorker(self.events, self.commands, self.decisions, self.config_data)
         self.thread = threading.Thread(target=self.worker.run, daemon=True)
