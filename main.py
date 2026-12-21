@@ -21,6 +21,7 @@ DB = ROOT / "divar_assistant.db"
 
 CHAT_BUTTON_NAME = "چت"
 MESSAGE_COMPOSER_SELECTOR = 'textarea[placeholder="متنی بنویسید"]'
+SEND_BUTTON_NAME = "ارسال پیام"
 
 DEFAULT_CONFIG = {
     "group_url": "https://divar.ir/s/dezful/buy-residential",
@@ -238,12 +239,21 @@ class BrowserWorker:
         return visible[0] if len(visible) == 1 else None
 
     def send(self):
-        # Fail closed until the send control is captured from the live DOM
-        # after text has been entered into the composer.
-        raise RuntimeError(
-            "دکمه ارسال هنوز با گزارش DOM تأیید نشده است؛ هیچ پیامی ارسال نشد. "
-            "ابتدا متن آزمایشی را در کادر پیام وارد و گزارش ساختار صفحه را تهیه کنید."
-        )
+        """Click the uniquely identified send control after explicit user approval."""
+        button = self.page.get_by_role("button", name=SEND_BUTTON_NAME, exact=True)
+        visible = []
+        for i in range(button.count()):
+            item = button.nth(i)
+            try:
+                if item.is_visible() and item.is_enabled():
+                    visible.append(item)
+            except Exception:
+                pass
+        if len(visible) != 1:
+            raise RuntimeError(
+                "دکمه «ارسال پیام» یکتا و فعال شناسایی نشد؛ هیچ پیامی ارسال نشد."
+            )
+        visible[0].click(timeout=7000)
 
     def process_all(self):
         if not self.ads:
