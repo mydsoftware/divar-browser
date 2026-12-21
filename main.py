@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "config.json"
 DB = ROOT / "divar_assistant.db"
 AD_IDS_FILE = ROOT / "extracted_ad_ids.txt"
+AUTHORIZED_AD_IDS_FILE = ROOT / "authorized_ad_ids.txt"
+AD_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 CHAT_BUTTON_NAME = "چت"
@@ -32,8 +34,6 @@ DEFAULT_CONFIG = {
     "max_ads_per_run": 10,
     "max_scrolls": 100,
     "delay_seconds": 8,
-    # Only IDs explicitly confirmed as consenting to receive a message.
-    "authorized_ad_ids": [],
 }
 
 
@@ -68,24 +68,34 @@ def save_extracted_ad_ids(ad_urls):
     ids = list(dict.fromkeys(identifier(url) for url in ad_urls if valid_ad(url)))
     temporary_file = AD_IDS_FILE.with_name(AD_IDS_FILE.name + ".tmp")
     temporary_file.write_text(
-        "".join(f"{ad_id}\\n" for ad_id in ids),
+        "".join(f"{ad_id}\n" for ad_id in ids),
         encoding="utf-8",
     )
     temporary_file.replace(AD_IDS_FILE)
 
 
-def authorized_ad_ids(config):
-    """Return explicitly consented ad IDs from configuration."""
-    values = config.get("authorized_ad_ids", [])
-    if isinstance(values, str):
-        values = values.split(",")
-    if not isinstance(values, (list, tuple, set)):
+def authorized_ad_ids(file_path=None):
+    """Load explicitly consented ad IDs; missing or empty files deny all sends."""
+    path = Path(file_path) if file_path is not None else AUTHORIZED_AD_IDS_FILE
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
         return set()
-    return {str(value).strip() for value in values if str(value).strip()}
+    except (OSError, UnicodeError):
+        return set()
+
+    ids = set()
+    for line in lines:
+        ad_id = line.strip()
+        if not ad_id or ad_id.startswith("#"):
+            continue
+        if AD_ID_PATTERN.fullmatch(ad_id):
+            ids.add(ad_id)
+    return ids
 
 
-def is_authorized_ad(url, config):
-    return valid_ad(url) and identifier(url) in authorized_ad_ids(config)
+def is_authorized_ad(url, file_path=None):
+    return valid_ad(url) and identifier(url) in authorized_ad_ids(file_path)
 
 
 class History:
@@ -302,7 +312,7 @@ class BrowserWorker:
         for n, url in enumerate(self.ads, 1):
             if self.stop_event.is_set():
                 break
-            if not is_authorized_ad(url, self.config):
+            if not is_authorized_ad(url):
                 self.history.save(url, "needs_manual_check", "شناسه آگهی در فهرست مخاطبان دارای رضایت نیست")
                 self.emit("progress", f"{n}/{total}: آگهی در فهرست مجاز نیست؛ ارسال انجام نشد.")
                 continue
