@@ -6,6 +6,7 @@ import re
 import sqlite3
 import threading
 import time
+from datetime import datetime
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, ttk
@@ -95,7 +96,9 @@ class BrowserWorker:
                         cmd = self.commands.get(timeout=0.25)
                     except queue.Empty:
                         continue
-                    if cmd[0] == "collect":
+                    if cmd[0] == "diagnose":
+                        self.inspect_dom()
+                    elif cmd[0] == "collect":
                         requested_limit = cmd[1] if len(cmd) > 1 else None
                         self.collect(requested_limit)
                     elif cmd[0] == "process":
@@ -155,6 +158,54 @@ class BrowserWorker:
             self.emit("status", f"{len(self.ads)} آگهی از سقف درخواستی {limit} پیدا شد. برای شروع، پردازش ترتیبی را بزنید.")
         except Exception as exc:
             self.emit("error", f"خطا در جمع‌آوری: {exc}")
+
+    def inspect_dom(self):
+        """Save a privacy-conscious inventory of visible interactive controls on the current page."""
+        if self.page is None:
+            self.emit("error", "مرورگر هنوز آماده نیست.")
+            return
+        try:
+            snapshot = self.page.evaluate("""() => {
+                const visible = (el) => {
+                    const r = el.getBoundingClientRect();
+                    const s = getComputedStyle(el);
+                    return r.width > 0 && r.height > 0 &&
+                        s.visibility !== 'hidden' && s.display !== 'none';
+                };
+                const describe = (el) => ({
+                    tag: el.tagName.toLowerCase(),
+                    role: el.getAttribute('role') || '',
+                    text: (el.innerText || el.value || '').trim().replace(/\\s+/g, ' ').slice(0, 120),
+                    ariaLabel: el.getAttribute('aria-label') || '',
+                    title: el.getAttribute('title') || '',
+                    placeholder: el.getAttribute('placeholder') || '',
+                    name: el.getAttribute('name') || '',
+                    type: el.getAttribute('type') || '',
+                    testId: el.getAttribute('data-testid') || '',
+                    contenteditable: el.getAttribute('contenteditable') || '',
+                    disabled: !!el.disabled
+                });
+                const controls = Array.from(document.querySelectorAll(
+                    'button, [role="button"], a[href], input, textarea, [contenteditable="true"]'
+                )).filter(visible).slice(0, 160).map((el) => ({
+                    ...describe(el),
+                    href: el.tagName === 'A' ? el.getAttribute('href') || '' : ''
+                }));
+                return {
+                    url: location.href,
+                    title: document.title,
+                    capturedAt: new Date().toISOString(),
+                    controls
+                };
+            }""")
+            folder = ROOT / "diagnostics"
+            folder.mkdir(exist_ok=True)
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            output = folder / f"divar_dom_{stamp}.json"
+            output.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
+            self.emit("diagnostic", str(output))
+        except Exception as exc:
+            self.emit("error", f"خطا در بررسی ساختار صفحه: {exc}")
 
     def composer(self):
         for selector in ("textarea", '[contenteditable="true"]', 'input[type="text"]'):
@@ -275,6 +326,7 @@ class App(tk.Tk):
         ttk.Button(bar, text="۱. اجرای Chrome", command=self.start).pack(side="left")
         ttk.Button(bar, text="۲. جمع‌آوری آگهی‌ها", command=self.open_collect_dialog).pack(side="left", padx=5)
         ttk.Button(bar, text="۳. شروع پردازش ترتیبی", command=lambda: self.commands.put(("process",))).pack(side="left")
+        ttk.Button(bar, text="بررسی ساختار صفحه", command=lambda: self.commands.put(("diagnose",))).pack(side="left", padx=5)
         ttk.Button(bar, text="توقف", command=self.stop).pack(side="right")
         ttk.Label(root, text="آگهی‌های پیدا شده").pack(anchor="w")
         self.listbox = tk.Listbox(root, height=16)
@@ -402,6 +454,9 @@ class App(tk.Tk):
                         f"{value['url']}\\nپیام: {value['message']}"
                     )
                     self.status.set("منتظر تأیید شما برای همین آگهی است.")
+                elif kind == "diagnostic":
+                    self.status.set(f"گزارش ساختار صفحه ذخیره شد: {value}")
+                    messagebox.showinfo("گزارش آماده شد", f"گزارش ساختار صفحه ذخیره شد:\n{value}")
                 elif kind == "finished":
                     self.pending_approval = False
                     self.approve_button.state(["disabled"])
