@@ -438,8 +438,9 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Divar Browser — دستیار پیام دیوار")
-        self.geometry("900x700")
-        self.minsize(760, 540)
+        self.geometry("900x720")
+        # Keep the window usable on smaller laptop displays.
+        self.minsize(560, 500)
         self.events, self.commands, self.decisions = queue.Queue(), queue.Queue(), queue.Queue()
         self.worker = None
         self.thread = None
@@ -450,32 +451,101 @@ class App(tk.Tk):
         self.after(150, self.poll)
 
     def build(self):
+        """Build a resizable layout that keeps controls and results visible."""
         root = ttk.Frame(self, padding=12)
         root.pack(fill="both", expand=True)
-        ttk.Label(root, text="لینک گروه دیوار").pack(anchor="w")
+
+        root.columnconfigure(0, weight=1)
+        root.columnconfigure(1, weight=1)
+        root.rowconfigure(6, weight=1)
+
+        ttk.Label(root, text="لینک گروه دیوار").grid(
+            row=0, column=0, columnspan=2, sticky="w"
+        )
         self.group = tk.StringVar(value=self.config_data["group_url"])
-        ttk.Entry(root, textvariable=self.group).pack(fill="x", pady=(3, 9))
-        ttk.Label(root, text="متن پیام").pack(anchor="w")
+        ttk.Entry(root, textvariable=self.group).grid(
+            row=1, column=0, columnspan=2, sticky="ew", pady=(3, 9)
+        )
+
+        ttk.Label(root, text="متن پیام").grid(
+            row=2, column=0, columnspan=2, sticky="w"
+        )
         self.message = tk.StringVar(value=self.config_data.get("message", "سلام"))
-        ttk.Entry(root, textvariable=self.message).pack(fill="x", pady=(3, 9))
+        ttk.Entry(root, textvariable=self.message).grid(
+            row=3, column=0, columnspan=2, sticky="ew", pady=(3, 9)
+        )
+
+        # A two-column button grid wraps naturally into a compact layout.
         bar = ttk.Frame(root)
-        bar.pack(fill="x", pady=(0, 9))
-        ttk.Button(bar, text="۱. اجرای Chrome", command=self.start).pack(side="left")
-        ttk.Button(bar, text="۲. جمع‌آوری آگهی‌ها", command=self.open_collect_dialog).pack(side="left", padx=5)
-        ttk.Button(bar, text="۳. شروع پردازش ترتیبی", command=lambda: self.commands.put(("process",))).pack(side="left")
-        ttk.Button(bar, text="بررسی ساختار صفحه", command=lambda: self.commands.put(("diagnose",))).pack(side="left", padx=5)
-        ttk.Button(bar, text="توقف", command=self.stop).pack(side="right")
-        ttk.Label(root, text="آگهی‌های پیدا شده").pack(anchor="w")
-        self.listbox = tk.Listbox(root, height=16)
-        self.listbox.pack(fill="both", expand=True, pady=4)
+        bar.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(0, 9))
+        bar.columnconfigure(0, weight=1)
+        bar.columnconfigure(1, weight=1)
+
+        buttons = [
+            ("۱. اجرای Chrome", self.start),
+            ("۲. جمع‌آوری آگهی‌ها", self.open_collect_dialog),
+            ("۳. شروع پردازش ترتیبی", lambda: self.commands.put(("process",))),
+            ("بررسی ساختار صفحه", lambda: self.commands.put(("diagnose",))),
+            ("توقف", self.stop),
+        ]
+        for index, (label, command) in enumerate(buttons):
+            row, column = divmod(index, 2)
+            ttk.Button(bar, text=label, command=command).grid(
+                row=row, column=column, sticky="ew",
+                padx=(0, 5) if column == 0 else (5, 0),
+                pady=3,
+            )
+
+        ttk.Label(root, text="آگهی‌های پیدا شده").grid(
+            row=5, column=0, columnspan=2, sticky="w"
+        )
+
+        list_frame = ttk.Frame(root)
+        list_frame.grid(row=6, column=0, columnspan=2, sticky="nsew", pady=4)
+        list_frame.columnconfigure(0, weight=1)
+        list_frame.rowconfigure(0, weight=1)
+
+        self.listbox = tk.Listbox(list_frame, height=10, activestyle="dotbox")
+        self.listbox.grid(row=0, column=0, sticky="nsew")
+        list_scrollbar = ttk.Scrollbar(
+            list_frame, orient="vertical", command=self.listbox.yview
+        )
+        list_scrollbar.grid(row=0, column=1, sticky="ns")
+        self.listbox.configure(yscrollcommand=list_scrollbar.set)
+
         self.status = tk.StringVar(value="آماده")
-        ttk.Label(root, textvariable=self.status, relief="sunken", padding=8).pack(fill="x", pady=(4, 8))
-        ttk.Label(
+        status_label = ttk.Label(
+            root, textvariable=self.status, relief="sunken",
+            padding=8, anchor="w", justify="right",
+        )
+        status_label.grid(
+            row=7, column=0, columnspan=2, sticky="ew", pady=(4, 8)
+        )
+        status_label.bind(
+            "<Configure>",
+            lambda event: status_label.configure(
+                wraplength=max(220, event.width - 20)
+            ),
+        )
+
+        note_label = ttk.Label(
             root,
-            text="ارسال خودکار فقط برای شناسه‌های آگهیِ واردشده در فهرست رضایت انجام می‌شود. "
-                 "کلیک ارسال به‌تنهایی تحویل قطعی پیام را ثابت نمی‌کند.",
-            wraplength=840,
-        ).pack(anchor="w", pady=(4, 0))
+            text=(
+                "ارسال خودکار فقط برای شناسه‌های آگهیِ واردشده در فهرست رضایت "
+                "انجام می‌شود. کلیک ارسال به‌تنهایی تحویل قطعی پیام را ثابت نمی‌کند."
+            ),
+            justify="right",
+            anchor="e",
+        )
+        note_label.grid(
+            row=8, column=0, columnspan=2, sticky="ew", pady=(4, 0)
+        )
+        note_label.bind(
+            "<Configure>",
+            lambda event: note_label.configure(
+                wraplength=max(220, event.width - 20)
+            ),
+        )
 
     def start(self):
         if self.thread and self.thread.is_alive():
@@ -499,17 +569,27 @@ class App(tk.Tk):
         dialog = tk.Toplevel(self)
         dialog.title("تعیین تعداد آگهی")
         dialog.transient(self)
-        dialog.resizable(False, False)
+        dialog.geometry("420x220")
+        dialog.minsize(300, 180)
+        dialog.resizable(True, True)
         dialog.grab_set()
 
         frame = ttk.Frame(dialog, padding=18)
         frame.pack(fill="both", expand=True)
 
-        ttk.Label(
+        prompt_label = ttk.Label(
             frame,
             text="چند آگهی از این گروه استخراج شود؟",
-            font=("", 11, "bold")
-        ).pack(anchor="w", pady=(0, 10))
+            font=("", 11, "bold"),
+            justify="right",
+        )
+        prompt_label.pack(anchor="w", fill="x", pady=(0, 10))
+        frame.bind(
+            "<Configure>",
+            lambda event: prompt_label.configure(
+                wraplength=max(220, event.width - 24)
+            ),
+        )
 
         count_var = tk.StringVar(
             value=str(self.config_data.get("max_ads_per_run", 10))
