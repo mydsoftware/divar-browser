@@ -17,6 +17,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_pla
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "config.json"
 DB = ROOT / "divar_assistant.db"
+AD_IDS_FILE = ROOT / "extracted_ad_ids.txt"
 
 
 CHAT_BUTTON_NAME = "چت"
@@ -60,6 +61,17 @@ def valid_ad(url):
 
 def identifier(url):
     return urlparse(url).path.rstrip("/").split("/")[-1]
+
+
+def save_extracted_ad_ids(ad_urls):
+    """Replace the ID export with the IDs from the current extraction only."""
+    ids = list(dict.fromkeys(identifier(url) for url in ad_urls if valid_ad(url)))
+    temporary_file = AD_IDS_FILE.with_name(AD_IDS_FILE.name + ".tmp")
+    temporary_file.write_text(
+        "".join(f"{ad_id}\\n" for ad_id in ids),
+        encoding="utf-8",
+    )
+    temporary_file.replace(AD_IDS_FILE)
 
 
 def authorized_ad_ids(config):
@@ -155,9 +167,11 @@ class BrowserWorker:
             self.emit("status", "برنامه متوقف شد.")
 
     def collect(self, requested_limit=None):
+        seen, found = set(), []
+        # Every extraction starts a fresh export; previous IDs are never retained.
+        save_extracted_ad_ids(found)
         try:
             self.emit("status", "در حال پیمایش گروه و جمع‌آوری لینک‌ها...")
-            seen, found = set(), []
             no_growth = 0
             limit = int(
                 requested_limit
@@ -171,6 +185,10 @@ class BrowserWorker:
             max_scrolls = int(self.config.get("max_scrolls", 100))
             for _ in range(max_scrolls):
                 if self.stop_event.is_set():
+                    save_extracted_ad_ids(found)
+                    self.ads = found[:limit]
+                    self.emit("ads", self.ads)
+                    self.emit("status", f"استخراج متوقف شد؛ {len(self.ads)} شناسه ذخیره شد.")
                     return
                 before = len(found)
                 links = self.page.locator('a[href*="/v/"]').evaluate_all("(els) => els.map(a => a.href)")
@@ -181,6 +199,8 @@ class BrowserWorker:
                         found.append(clean)
                         if len(found) >= limit:
                             break
+                # Keep the export current even if the run is interrupted later.
+                save_extracted_ad_ids(found)
                 if len(found) >= limit:
                     break
                 no_growth = no_growth + 1 if len(found) == before else 0
@@ -189,9 +209,11 @@ class BrowserWorker:
                 self.page.mouse.wheel(0, 1300)
                 self.page.wait_for_timeout(900)
             self.ads = found[:limit]
+            save_extracted_ad_ids(self.ads)
             self.emit("ads", self.ads)
-            self.emit("status", f"{len(self.ads)} آگهی از سقف درخواستی {limit} پیدا شد. برای شروع، پردازش ترتیبی را بزنید.")
+            self.emit("status", f"{len(self.ads)} آگهی پیدا شد؛ شناسه‌ها در فایل {AD_IDS_FILE.name} ذخیره شدند. برای شروع، پردازش ترتیبی را بزنید.")
         except Exception as exc:
+            save_extracted_ad_ids(found)
             self.emit("error", f"خطا در جمع‌آوری: {exc}")
 
     def inspect_dom(self):
