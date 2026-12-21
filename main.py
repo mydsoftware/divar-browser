@@ -89,10 +89,6 @@ class BrowserWorker:
                         self.collect()
                     elif cmd[0] == "process":
                         self.process_all()
-                    elif cmd[0] == "approve":
-                        # Approval is consumed by process_all while it is waiting.
-                        self.commands.put(cmd)
-                        time.sleep(0.1)
                     elif cmd[0] == "stop":
                         self.stop_event.set()
                 context.close()
