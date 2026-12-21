@@ -74,6 +74,44 @@ def save_extracted_ad_ids(ad_urls):
     temporary_file.replace(AD_IDS_FILE)
 
 
+def clear_authorized_ad_ids(file_path=None):
+    """Remove previous approval before starting a new extraction."""
+    path = Path(file_path) if file_path is not None else AUTHORIZED_AD_IDS_FILE
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as exc:
+        raise RuntimeError(f"پاک‌کردن فایل رضایت قبلی ممکن نشد: {exc}") from exc
+
+
+def create_authorized_from_extracted(confirmed=False, extracted_path=None, authorized_path=None):
+    """Copy the latest extracted IDs into the allowlist only after explicit confirmation."""
+    if not confirmed:
+        return False
+    source = Path(extracted_path) if extracted_path is not None else AD_IDS_FILE
+    destination = Path(authorized_path) if authorized_path is not None else AUTHORIZED_AD_IDS_FILE
+    try:
+        lines = source.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        return False
+    ids = list(dict.fromkeys(
+        line.strip() for line in lines
+        if line.strip() and AD_ID_PATTERN.fullmatch(line.strip())
+    ))
+    if not ids:
+        return False
+    temporary_file = destination.with_name(destination.name + ".tmp")
+    try:
+        temporary_file.write_text("".join(f"{ad_id}\\n" for ad_id in ids), encoding="utf-8")
+        temporary_file.replace(destination)
+    except OSError:
+        try:
+            temporary_file.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return False
+    return True
+
+
 def authorized_ad_ids(file_path=None):
     """Load explicitly consented ad IDs; missing or empty files deny all sends."""
     path = Path(file_path) if file_path is not None else AUTHORIZED_AD_IDS_FILE
@@ -178,6 +216,12 @@ class BrowserWorker:
 
     def collect(self, requested_limit=None):
         seen, found = set(), []
+        # A previous approval must never carry over to a new extraction.
+        try:
+            clear_authorized_ad_ids()
+        except RuntimeError as exc:
+            self.emit("error", str(exc))
+            return
         # Every extraction starts a fresh export; previous IDs are never retained.
         save_extracted_ad_ids(found)
         try:
@@ -221,7 +265,8 @@ class BrowserWorker:
             self.ads = found[:limit]
             save_extracted_ad_ids(self.ads)
             self.emit("ads", self.ads)
-            self.emit("status", f"{len(self.ads)} آگهی پیدا شد؛ شناسه‌ها در فایل {AD_IDS_FILE.name} ذخیره شدند. برای شروع، پردازش ترتیبی را بزنید.")
+            self.emit("collection_complete", len(self.ads))
+            self.emit("status", f"{len(self.ads)} آگهی پیدا شد؛ برای تأیید فهرست رضایت، پیام تأیید را بررسی کنید.")
         except Exception as exc:
             save_extracted_ad_ids(found)
             self.emit("error", f"خطا در جمع‌آوری: {exc}")
@@ -526,6 +571,31 @@ class App(tk.Tk):
                 elif kind == "diagnostic":
                     self.status.set(f"گزارش ساختار صفحه ذخیره شد: {value}")
                     messagebox.showinfo("گزارش آماده شد", f"گزارش ساختار صفحه ذخیره شد:\n{value}")
+                elif kind == "collection_complete":
+                    if value < 1:
+                        self.status.set("هیچ آگهی‌ای استخراج نشد؛ فایل رضایت ساخته نشد.")
+                    else:
+                        approved = messagebox.askyesno(
+                            "تأیید رضایت صاحبان آگهی",
+                            f"{value} آگهی استخراج شد.\\n\\n"
+                            "آیا تأیید می‌کنید صاحبان تمام این آگهی‌ها برای دریافت پیام رضایت داده‌اند؟\\n\\n"
+                            "فقط با تأیید رضایت واقعی ادامه دهید.",
+                            parent=self,
+                        )
+                        if approved and create_authorized_from_extracted(confirmed=True):
+                            self.status.set(
+                                f"فهرست رضایت با {value} شناسه ساخته شد؛ "
+                                "محتوای آن با فایل استخراج یکسان است."
+                            )
+                        elif approved:
+                            self.status.set("ساخت فایل رضایت ناموفق بود؛ ارسال غیرفعال می‌ماند.")
+                            messagebox.showerror(
+                                "خطا در ساخت فایل رضایت",
+                                "فایل رضایت ساخته نشد. هیچ پیامی ارسال نخواهد شد.",
+                                parent=self,
+                            )
+                        else:
+                            self.status.set("تأیید نشد؛ فایل رضایت ساخته نشد و ارسال مجاز نیست.")
                 elif kind == "finished":
                     self.status.set(value)
                 elif kind == "error":
