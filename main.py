@@ -212,7 +212,7 @@ _SCROLL_LISTING_JS = """() => {
         el,
         links: el.querySelectorAll('a[href*="/v/"]').length,
         range: el.scrollHeight - el.clientHeight
-    })).sort((a, b) => (b.links - a.links) * 100000 + (b.range - a.range));
+    })).sort((a, b) => (b.links - a.links) * 100000 + (a.el.clientHeight - b.el.clientHeight) * 100 + (b.range - a.range));
     const target = (ranked[0] && ranked[0].el) || root;
     const before = target.scrollTop || 0;
     const amount = Math.max(500, Math.floor((target.clientHeight || window.innerHeight) * 0.78));
