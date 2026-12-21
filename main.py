@@ -135,6 +135,20 @@ def is_authorized_ad(url, file_path=None):
     return valid_ad(url) and identifier(url) in authorized_ad_ids(file_path)
 
 
+def collect_unique_ad_urls(links, seen=None, limit=None):
+    """Normalize visible Divar links and return only new unique ad URLs."""
+    seen = seen if seen is not None else set()
+    collected = []
+    for link in links:
+        clean = str(link).split("?")[0].split("#")[0]
+        if valid_ad(clean) and clean not in seen:
+            seen.add(clean)
+            collected.append(clean)
+            if limit is not None and len(collected) >= limit:
+                break
+    return collected
+
+
 class History:
     def __init__(self):
         self.db = sqlite3.connect(DB)
@@ -254,13 +268,7 @@ class BrowserWorker:
                     return
                 before = len(found)
                 links = self.page.locator('a[href*="/v/"]').evaluate_all("(els) => els.map(a => a.href)")
-                for link in links:
-                    clean = link.split("?")[0].split("#")[0]
-                    if valid_ad(clean) and clean not in seen:
-                        seen.add(clean)
-                        found.append(clean)
-                        if len(found) >= limit:
-                            break
+                found.extend(collect_unique_ad_urls(links, seen, limit - len(found)))
                 # Keep the export current even if the run is interrupted later.
                 save_extracted_ad_ids(found)
                 if len(found) >= limit:
