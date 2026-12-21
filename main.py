@@ -96,7 +96,8 @@ class BrowserWorker:
                     except queue.Empty:
                         continue
                     if cmd[0] == "collect":
-                        self.collect()
+                        requested_limit = cmd[1] if len(cmd) > 1 else None
+                        self.collect(requested_limit)
                     elif cmd[0] == "process":
                         if not getattr(self, "processing", False):
                             self.processing = True
@@ -115,12 +116,18 @@ class BrowserWorker:
                 self.history = None
             self.emit("status", "برنامه متوقف شد.")
 
-    def collect(self):
+    def collect(self, requested_limit=None):
         try:
             self.emit("status", "در حال پیمایش گروه و جمع‌آوری لینک‌ها...")
             seen, found = set(), []
             no_growth = 0
-            limit = int(self.config.get("max_ads_per_run", 10))
+            limit = int(
+                requested_limit
+                if requested_limit is not None
+                else self.config.get("max_ads_per_run", 10)
+            )
+            self.config["max_ads_per_run"] = limit
+            write_config(self.config)
             if limit < 1:
                 raise ValueError("تعداد آگهی باید حداقل ۱ باشد.")
             max_scrolls = int(self.config.get("max_scrolls", 100))
@@ -263,13 +270,19 @@ class App(tk.Tk):
         ttk.Label(root, text="متن پیام").pack(anchor="w")
         self.message = tk.StringVar(value=self.config_data.get("message", "سلام"))
         ttk.Entry(root, textvariable=self.message).pack(fill="x", pady=(3, 9))
-        ttk.Label(root, text="تعداد آگهی برای جست‌وجو").pack(anchor="w")
+        limit_frame = ttk.LabelFrame(root, text="تنظیم تعداد آگهی", padding=8)
+        limit_frame.pack(fill="x", pady=(0, 9))
+        ttk.Label(limit_frame, text="تعداد آگهی موردنظر شما:").pack(side="left")
         self.ad_limit = tk.StringVar(value=str(self.config_data.get("max_ads_per_run", 10)))
-        ttk.Entry(root, textvariable=self.ad_limit, width=12).pack(anchor="w", pady=(3, 9))
+        ttk.Entry(limit_frame, textvariable=self.ad_limit, width=14).pack(side="left", padx=8)
+        ttk.Label(
+            limit_frame,
+            text="عدد دلخواه را وارد کنید؛ حتی پس از باز شدن Chrome قابل تغییر است."
+        ).pack(side="left", padx=6)
         bar = ttk.Frame(root)
         bar.pack(fill="x", pady=(0, 9))
         ttk.Button(bar, text="۱. اجرای Chrome", command=self.start).pack(side="left")
-        ttk.Button(bar, text="۲. جمع‌آوری آگهی‌ها", command=lambda: self.commands.put(("collect",))).pack(side="left", padx=5)
+        ttk.Button(bar, text="۲. جمع‌آوری آگهی‌ها", command=self.collect_ads).pack(side="left", padx=5)
         ttk.Button(bar, text="۳. شروع پردازش ترتیبی", command=lambda: self.commands.put(("process",))).pack(side="left")
         ttk.Button(bar, text="توقف", command=self.stop).pack(side="right")
         ttk.Label(root, text="آگهی‌های پیدا شده").pack(anchor="w")
@@ -308,6 +321,22 @@ class App(tk.Tk):
         self.worker = BrowserWorker(self.events, self.commands, self.decisions, self.config_data)
         self.thread = threading.Thread(target=self.worker.run, daemon=True)
         self.thread.start()
+
+    def collect_ads(self):
+        try:
+            ad_limit = int(self.ad_limit.get().strip())
+            if ad_limit < 1:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror(
+                "تعداد نامعتبر",
+                "تعداد آگهی باید یک عدد صحیح بزرگ‌تر از صفر باشد."
+            )
+            return
+        self.config_data["max_ads_per_run"] = ad_limit
+        write_config(self.config_data)
+        self.commands.put(("collect", ad_limit))
+        self.status.set(f"درخواست جمع‌آوری حداکثر {ad_limit} آگهی ثبت شد...")
 
     def decide(self, decision):
         if not self.pending_approval:
