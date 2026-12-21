@@ -19,6 +19,9 @@ CONFIG = ROOT / "config.json"
 DB = ROOT / "divar_assistant.db"
 
 
+CHAT_BUTTON_NAME = "چت"
+MESSAGE_COMPOSER_SELECTOR = 'textarea[placeholder="متنی بنویسید"]'
+
 DEFAULT_CONFIG = {
     "group_url": "https://divar.ir/s/dezful/buy-residential",
     "message": "سلام",
@@ -222,31 +225,25 @@ class BrowserWorker:
             self.emit("error", f"خطا در بررسی ساختار صفحه: {exc}")
 
     def composer(self):
-        for selector in ("textarea", '[contenteditable="true"]', 'input[type="text"]'):
-            loc = self.page.locator(selector)
-            for i in range(loc.count()):
-                item = loc.nth(i)
-                try:
-                    if item.is_visible() and item.is_enabled():
-                        return item
-                except Exception:
-                    pass
-        return None
-
-    def send(self):
-        buttons = self.page.get_by_role("button", name=re.compile("ارسال"))
+        # Confirmed from the user's live Divar chat DOM report.
+        loc = self.page.locator(MESSAGE_COMPOSER_SELECTOR)
         visible = []
-        for i in range(buttons.count()):
-            b = buttons.nth(i)
+        for i in range(loc.count()):
+            item = loc.nth(i)
             try:
-                if b.is_visible() and b.is_enabled():
-                    visible.append(b)
+                if item.is_visible() and item.is_enabled():
+                    visible.append(item)
             except Exception:
                 pass
-        if len(visible) != 1:
-            raise RuntimeError("دکمه ارسال به‌صورت یکتا پیدا نشد؛ ارسال انجام نشد.")
-        visible[0].click(timeout=5000)
-        self.page.wait_for_timeout(700)
+        return visible[0] if len(visible) == 1 else None
+
+    def send(self):
+        # Fail closed until the send control is captured from the live DOM
+        # after text has been entered into the composer.
+        raise RuntimeError(
+            "دکمه ارسال هنوز با گزارش DOM تأیید نشده است؛ هیچ پیامی ارسال نشد. "
+            "ابتدا متن آزمایشی را در کادر پیام وارد و گزارش ساختار صفحه را تهیه کنید."
+        )
 
     def process_all(self):
         if not self.ads:
@@ -264,12 +261,22 @@ class BrowserWorker:
                 self.page.goto(url, wait_until="domcontentloaded", timeout=60000)
                 self.page.wait_for_timeout(1000)
                 title = self.page.title()
-                chat = self.page.get_by_text(re.compile("^چت$"), exact=True)
-                if chat.count() != 1:
-                    self.history.save(url, "needs_manual_check", "گزینه چت یکتا نبود")
-                    self.emit("progress", f"{n}/{total}: گزینه چت شناسایی نشد؛ رد شد.")
+                # Confirmed from the user's live ad-page DOM report:
+                # the chat action is a button with the exact accessible name "چت".
+                chat = self.page.get_by_role("button", name=CHAT_BUTTON_NAME, exact=True)
+                visible_chat = []
+                for i in range(chat.count()):
+                    candidate = chat.nth(i)
+                    try:
+                        if candidate.is_visible() and candidate.is_enabled():
+                            visible_chat.append(candidate)
+                    except Exception:
+                        pass
+                if len(visible_chat) != 1:
+                    self.history.save(url, "needs_manual_check", "دکمه چت یکتا و قابل استفاده نبود")
+                    self.emit("progress", f"{n}/{total}: دکمه چت یکتا شناسایی نشد؛ رد شد.")
                     continue
-                chat.click(timeout=7000)
+                visible_chat[0].click(timeout=7000)
                 self.page.wait_for_timeout(900)
                 field = self.composer()
                 if field is None:
