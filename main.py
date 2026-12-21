@@ -72,13 +72,15 @@ class BrowserWorker:
         self.stop_event = threading.Event()
         self.page = None
         self.ads = []
-        self.history = History()
+        self.history = None
 
     def emit(self, kind, value=None):
         self.events.put((kind, value))
 
     def run(self):
         try:
+            # SQLite connection must be created, used, and closed in this worker thread.
+            self.history = History()
             profile = ROOT / self.config.get("profile_dir", "chrome_profile")
             profile.mkdir(exist_ok=True)
             with sync_playwright() as p:
@@ -108,7 +110,9 @@ class BrowserWorker:
         except Exception as exc:
             self.emit("error", str(exc))
         finally:
-            self.history.close()
+            if self.history is not None:
+                self.history.close()
+                self.history = None
             self.emit("status", "برنامه متوقف شد.")
 
     def collect(self):
