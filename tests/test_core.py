@@ -222,6 +222,38 @@ class CollectionSafetyTests(unittest.TestCase):
         ))
         self.assertTrue(worker.rate_limited.is_set())
 
+    def test_collection_stops_immediately_when_429_arrives_mid_scroll(self):
+        events = queue.Queue()
+        worker = main.BrowserWorker(events, queue.Queue(), queue.Queue(), {
+            "max_ads_per_run": 20,
+            "max_scrolls": 20,
+        })
+
+        class RateLimitedPage:
+            def evaluate(self, script):
+                if script == main._LISTING_STATE_JS:
+                    return {
+                        "links": [f"https://divar.ir/v/ad-{i}" for i in range(9)],
+                        "atBottom": False,
+                    }
+                if script == main._SCROLL_LISTING_JS:
+                    worker.rate_limited.set()
+                    return {"moved": True, "atBottom": False}
+                raise AssertionError("Unexpected page evaluation script")
+
+        worker.page = RateLimitedPage()
+        with patch.object(main, "clear_authorized_ad_ids"), \
+             patch.object(main, "save_extracted_ad_ids"), \
+             patch.object(main, "write_config"):
+            worker.collect(20)
+
+        self.assertEqual(len(worker.ads), 9)
+        emitted = []
+        while not events.empty():
+            emitted.append(events.get_nowait())
+        self.assertIn(("collection_stopped", "http_429"), emitted)
+        self.assertFalse(any(kind == "collection_complete" for kind, _ in emitted))
+
     def test_collect_handles_virtualized_batches_of_more_than_nine_ads(self):
         # Each batch represents a virtualized list replacing most previously rendered cards.
         batches = []
