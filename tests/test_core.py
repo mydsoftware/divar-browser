@@ -77,19 +77,17 @@ class ConsentAllowlistTests(unittest.TestCase):
     def test_reads_one_valid_id_per_line_and_deduplicates(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "authorized_ad_ids.txt"
-            path.write_text(
-                "# confirmed contacts\\nabc123\\n\\n xyz789 \\nabc123\\ninvalid id\\n",
-                encoding="utf-8",
-            )
+            path.write_text("\n".join([
+                "# confirmed contacts", "abc123", "", " xyz789 ",
+                "abc123", "invalid id", "",
+            ]), encoding="utf-8")
             self.assertEqual(main.authorized_ad_ids(path), {"abc123", "xyz789"})
 
     def test_missing_file_denies_all_ads(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "missing.txt"
             self.assertEqual(main.authorized_ad_ids(path), set())
-            self.assertFalse(main.is_authorized_ad(
-                "https://divar.ir/v/abc123", path
-            ))
+            self.assertFalse(main.is_authorized_ad("https://divar.ir/v/abc123", path))
 
     def test_empty_file_denies_all_ads(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -100,16 +98,10 @@ class ConsentAllowlistTests(unittest.TestCase):
     def test_only_file_allowlisted_ad_is_authorized(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / "authorized_ad_ids.txt"
-            path.write_text("abc123\\n", encoding="utf-8")
-            self.assertTrue(main.is_authorized_ad(
-                "https://divar.ir/v/abc123", path
-            ))
-            self.assertFalse(main.is_authorized_ad(
-                "https://divar.ir/v/other", path
-            ))
-            self.assertFalse(main.is_authorized_ad(
-                "https://notdivar.ir/v/abc123", path
-            ))
+            path.write_text("abc123", encoding="utf-8")
+            self.assertTrue(main.is_authorized_ad("https://divar.ir/v/abc123", path))
+            self.assertFalse(main.is_authorized_ad("https://divar.ir/v/other", path))
+            self.assertFalse(main.is_authorized_ad("https://notdivar.ir/v/abc123", path))
 
 
 class HistoryTests(unittest.TestCase):
