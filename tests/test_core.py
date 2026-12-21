@@ -51,6 +51,17 @@ class DivarDomSelectorTests(unittest.TestCase):
 
 
 class CollectionLimitTests(unittest.TestCase):
+    def test_parser_accepts_targets_above_nine_without_an_artificial_cap(self):
+        for value in ("10", "20", "50", "500"):
+            with self.subTest(value=value):
+                self.assertEqual(main.parse_collection_limit(value), int(value))
+
+    def test_parser_rejects_zero_and_non_integer_values(self):
+        for value in ("0", "-1", "abc", ""):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    main.parse_collection_limit(value)
+
     def test_default_collection_limit_is_ten(self):
         self.assertEqual(main.DEFAULT_CONFIG["max_ads_per_run"], 10)
 
@@ -152,6 +163,60 @@ class HistoryTests(unittest.TestCase):
                 history.close()
 
 
+class ProcessingGuardTests(unittest.TestCase):
+    def test_unapproved_ad_is_never_opened_or_sent(self):
+        url = "https://divar.ir/v/unapproved"
+
+        class FakeHistory:
+            def __init__(self):
+                self.saved = []
+
+            def save(self, *args):
+                self.saved.append(args)
+
+            def exists(self, _ad_id):
+                raise AssertionError("Unauthorized ads must be rejected before history lookup")
+
+        class NeverNavigatePage:
+            def goto(self, *_args, **_kwargs):
+                raise AssertionError("Unapproved ads must never be opened")
+
+        worker = main.BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {})
+        worker.history = FakeHistory()
+        worker.page = NeverNavigatePage()
+        with patch.object(main, "is_authorized_ad", return_value=False):
+            worker.process_urls([url])
+
+        self.assertEqual(worker.history.saved[0][1], "needs_manual_check")
+
+    def test_duplicate_completed_ad_is_not_opened_again(self):
+        url = "https://divar.ir/v/already-sent"
+
+        class CompletedHistory:
+            def exists(self, _ad_id):
+                return True
+
+        class NeverNavigatePage:
+            def goto(self, *_args, **_kwargs):
+                raise AssertionError("Completed ads must not be processed again")
+
+        worker = main.BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {})
+        worker.history = CompletedHistory()
+        worker.page = NeverNavigatePage()
+        with patch.object(main, "is_authorized_ad", return_value=True):
+            worker.process_urls([url])
+
+    def test_rate_limit_prevents_starting_any_ad_processing(self):
+        class NeverNavigatePage:
+            def goto(self, *_args, **_kwargs):
+                raise AssertionError("No navigation is allowed after HTTP 429")
+
+        worker = main.BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {})
+        worker.page = NeverNavigatePage()
+        worker.rate_limited.set()
+        worker.process_urls(["https://divar.ir/v/ad-1"])
+
+
 class UniqueAdCollectionTests(unittest.TestCase):
     def test_collects_more_than_nine_ads_for_common_target_sizes(self):
         for target in (10, 20, 50):
@@ -221,6 +286,31 @@ class CollectionSafetyTests(unittest.TestCase):
             url="https://divar.ir/v/search", status=429
         ))
         self.assertTrue(worker.rate_limited.is_set())
+
+    def test_manual_stop_preserves_partial_results_and_does_not_continue_scrolling(self):
+        events = queue.Queue()
+        worker = main.BrowserWorker(events, queue.Queue(), queue.Queue(), {
+            "max_ads_per_run": 20,
+            "max_scrolls": 20,
+        })
+        worker.stop_event.set()
+
+        class NeverReadPage:
+            def evaluate(self, _script):
+                raise AssertionError("Collection must not read or scroll after stop")
+
+        worker.page = NeverReadPage()
+        with patch.object(main, "clear_authorized_ad_ids"), \
+             patch.object(main, "save_extracted_ad_ids") as save_ids, \
+             patch.object(main, "write_config"):
+            worker.collect(20)
+
+        save_ids.assert_called_with([])
+        emitted = []
+        while not events.empty():
+            emitted.append(events.get_nowait())
+        self.assertIn(("collection_stopped", "user"), emitted)
+        self.assertFalse(any(kind == "collection_complete" for kind, _ in emitted))
 
     def test_collection_stops_immediately_when_429_arrives_mid_scroll(self):
         events = queue.Queue()
