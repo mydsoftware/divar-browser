@@ -182,7 +182,7 @@ _LISTING_STATE_JS = """() => {
         el,
         links: el.querySelectorAll('a[href*="/v/"]').length,
         range: el.scrollHeight - el.clientHeight
-    })).sort((a, b) => (b.links - a.links) * 100000 + (b.range - a.range));
+    })).sort((a, b) => (b.links - a.links) * 100000 + (a.el.clientHeight - b.el.clientHeight) * 100 + (b.range - a.range));
     const target = (ranked[0] && ranked[0].el) || root;
     const top = target.scrollTop || 0;
     const height = target.scrollHeight || root.scrollHeight;
@@ -550,6 +550,9 @@ class BrowserWorker:
             try:
                 self.emit("progress", f"{n}/{total}: باز کردن آگهی...")
                 self.page.goto(url, wait_until="domcontentloaded", timeout=60000)
+                if self.rate_limited.is_set():
+                    self.emit("status", "به دلیل دریافت HTTP 429، پردازش متوقف شد و تلاش مجدد انجام نشد.")
+                    break
                 self.page.wait_for_timeout(1000)
                 if not valid_ad(self.page.url) or identifier(self.page.url) != identifier(url):
                     self.history.save(url, "needs_manual_check", "صفحه بازشده با آگهی انتخابی تطابق ندارد")
@@ -572,6 +575,9 @@ class BrowserWorker:
                     continue
 
                 visible_chat[0].click(timeout=7000)
+                if self.rate_limited.is_set():
+                    self.emit("status", "به دلیل دریافت HTTP 429، پردازش متوقف شد و تلاش مجدد انجام نشد.")
+                    break
                 try:
                     self.page.wait_for_url(CHAT_URL_PATTERN, timeout=10000)
                 except PlaywrightTimeoutError as exc:
