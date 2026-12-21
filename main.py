@@ -49,7 +49,10 @@ class History:
         self.db.commit()
 
     def exists(self, ad_id):
-        return self.db.execute("SELECT 1 FROM ads WHERE ad_id=?", (ad_id,)).fetchone() is not None
+        row = self.db.execute(
+            "SELECT status FROM ads WHERE ad_id=?", (ad_id,)
+        ).fetchone()
+        return row is not None and row[0] in ("send_clicked", "skipped")
 
     def save(self, url, status, note=""):
         self.db.execute("""INSERT INTO ads(ad_id,url,status,note)
@@ -107,17 +110,23 @@ class BrowserWorker:
         try:
             self.emit("status", "در حال پیمایش گروه و جمع‌آوری لینک‌ها...")
             seen, found = set(), []
-            for _ in range(int(self.config.get("max_scrolls", 12))):
+            no_growth = 0
+            max_scrolls = int(self.config.get("max_scrolls", 100))
+            for _ in range(max_scrolls):
                 if self.stop_event.is_set():
                     return
+                before = len(found)
                 links = self.page.locator('a[href*="/v/"]').evaluate_all("(els) => els.map(a => a.href)")
                 for link in links:
                     clean = link.split("?")[0].split("#")[0]
                     if valid_ad(clean) and clean not in seen:
                         seen.add(clean)
                         found.append(clean)
+                no_growth = no_growth + 1 if len(found) == before else 0
+                if no_growth >= 5:
+                    break
                 self.page.mouse.wheel(0, 1300)
-                self.page.wait_for_timeout(850)
+                self.page.wait_for_timeout(900)
             limit = int(self.config.get("max_ads_per_run", 0))
             self.ads = found[:limit] if limit > 0 else found
             self.emit("ads", self.ads)
@@ -292,7 +301,7 @@ class App(tk.Tk):
         try:
             while True:
                 kind, value = self.events.get_nowait()
-                if kind in ("status", "progress", "finished"):
+                if kind in ("status", "progress"):
                     self.status.set(value)
                 elif kind == "ads":
                     self.ads = value
