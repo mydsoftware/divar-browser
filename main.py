@@ -19,8 +19,22 @@ CONFIG = ROOT / "config.json"
 DB = ROOT / "divar_assistant.db"
 
 
+DEFAULT_CONFIG = {
+    "group_url": "https://divar.ir/s/dezful/buy-residential",
+    "message": "سلام",
+    "profile_dir": "chrome_profile",
+    "max_ads_per_run": 10,
+    "max_scrolls": 100,
+    "delay_seconds": 8,
+}
+
+
 def read_config():
-    return json.loads(CONFIG.read_text(encoding="utf-8"))
+    """Load user settings while filling any missing keys with safe defaults."""
+    if not CONFIG.exists():
+        return DEFAULT_CONFIG.copy()
+    saved = json.loads(CONFIG.read_text(encoding="utf-8"))
+    return {**DEFAULT_CONFIG, **saved}
 
 
 def write_config(data):
