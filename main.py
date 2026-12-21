@@ -20,6 +20,7 @@ DB = ROOT / "divar_assistant.db"
 
 
 CHAT_BUTTON_NAME = "چت"
+CHAT_URL_PATTERN = re.compile(r"^https?://(?:www\\.)?divar\\.ir/chat/[^/?#]+/?$")
 MESSAGE_COMPOSER_SELECTOR = 'textarea[placeholder="متنی بنویسید"]'
 SEND_BUTTON_NAME = "ارسال پیام"
 
@@ -287,7 +288,13 @@ class BrowserWorker:
                     self.emit("progress", f"{n}/{total}: دکمه چت یکتا شناسایی نشد؛ رد شد.")
                     continue
                 visible_chat[0].click(timeout=7000)
-                self.page.wait_for_timeout(900)
+                try:
+                    self.page.wait_for_url(CHAT_URL_PATTERN, timeout=10000)
+                except PlaywrightTimeoutError as exc:
+                    raise RuntimeError(
+                        "پس از کلیک روی دکمه چت، صفحه مکالمه دیوار باز نشد."
+                    ) from exc
+                self.page.wait_for_timeout(300)
                 field = self.composer()
                 if field is None:
                     self.history.save(url, "needs_manual_check", "کادر پیام پیدا نشد")
