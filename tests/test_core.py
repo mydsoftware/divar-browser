@@ -38,6 +38,9 @@ class DivarDomSelectorTests(unittest.TestCase):
             'textarea[placeholder="یادداشت شما..."]',
         )
 
+    def test_send_button_uses_confirmed_accessible_name(self):
+        self.assertEqual(main.SEND_BUTTON_NAME, "ارسال پیام")
+
 
 class CollectionLimitTests(unittest.TestCase):
     def test_default_collection_limit_is_ten(self):
