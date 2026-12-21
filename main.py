@@ -31,6 +31,8 @@ DEFAULT_CONFIG = {
     "max_ads_per_run": 10,
     "max_scrolls": 100,
     "delay_seconds": 8,
+    # Only IDs explicitly confirmed as consenting to receive a message.
+    "authorized_ad_ids": [],
 }
 
 
@@ -60,6 +62,20 @@ def identifier(url):
     return urlparse(url).path.rstrip("/").split("/")[-1]
 
 
+def authorized_ad_ids(config):
+    """Return explicitly consented ad IDs from configuration."""
+    values = config.get("authorized_ad_ids", [])
+    if isinstance(values, str):
+        values = values.split(",")
+    if not isinstance(values, (list, tuple, set)):
+        return set()
+    return {str(value).strip() for value in values if str(value).strip()}
+
+
+def is_authorized_ad(url, config):
+    return valid_ad(url) and identifier(url) in authorized_ad_ids(config)
+
+
 class History:
     def __init__(self):
         self.db = sqlite3.connect(DB)
@@ -72,7 +88,7 @@ class History:
         row = self.db.execute(
             "SELECT status FROM ads WHERE ad_id=?", (ad_id,)
         ).fetchone()
-        return row is not None and row[0] in ("send_clicked", "skipped")
+        return row is not None and row[0] in ("send_clicked", "sent", "skipped")
 
     def save(self, url, status, note=""):
         self.db.execute("""INSERT INTO ads(ad_id,url,status,note)
@@ -240,7 +256,7 @@ class BrowserWorker:
         return visible[0] if len(visible) == 1 else None
 
     def send(self):
-        """Click the uniquely identified send control after explicit user approval."""
+        """Click the uniquely identified send control for an allowlisted ad."""
         button = self.page.get_by_role("button", name=SEND_BUTTON_NAME, exact=True)
         visible = []
         for i in range(button.count()):
@@ -264,6 +280,10 @@ class BrowserWorker:
         for n, url in enumerate(self.ads, 1):
             if self.stop_event.is_set():
                 break
+            if not is_authorized_ad(url, self.config):
+                self.history.save(url, "skipped", "شناسه آگهی در فهرست مخاطبان دارای رضایت نیست")
+                self.emit("progress", f"{n}/{total}: آگهی در فهرست مجاز نیست؛ ارسال انجام نشد.")
+                continue
             if self.history.exists(identifier(url)):
                 self.emit("progress", f"{n}/{total}: آگهی قبلاً ثبت شده و رد شد.")
                 continue
@@ -271,6 +291,10 @@ class BrowserWorker:
                 self.emit("progress", f"{n}/{total}: باز کردن آگهی...")
                 self.page.goto(url, wait_until="domcontentloaded", timeout=60000)
                 self.page.wait_for_timeout(1000)
+                if not valid_ad(self.page.url) or identifier(self.page.url) != identifier(url):
+                    self.history.save(url, "needs_manual_check", "صفحه بازشده با آگهی انتخابی تطابق ندارد")
+                    self.emit("progress", f"{n}/{total}: تطابق صفحه آگهی تأیید نشد؛ ارسال انجام نشد.")
+                    continue
                 title = self.page.title()
                 # Confirmed from the user's live ad-page DOM report:
                 # the chat action is a button with the exact accessible name "چت".
@@ -295,41 +319,40 @@ class BrowserWorker:
                         "پس از کلیک روی دکمه چت، صفحه مکالمه دیوار باز نشد."
                     ) from exc
                 self.page.wait_for_timeout(300)
+                if not CHAT_URL_PATTERN.fullmatch(self.page.url):
+                    self.history.save(url, "needs_manual_check", "مسیر چت معتبر نیست")
+                    self.emit("progress", f"{n}/{total}: مسیر چت معتبر نیست؛ ارسال انجام نشد.")
+                    continue
                 field = self.composer()
                 if field is None:
-                    self.history.save(url, "needs_manual_check", "کادر پیام پیدا نشد")
-                    self.emit("progress", f"{n}/{total}: کادر پیام پیدا نشد؛ رد شد.")
+                    self.history.save(url, "needs_manual_check", "کادر پیام یکتا پیدا نشد")
+                    self.emit("progress", f"{n}/{total}: کادر پیام پیدا نشد؛ ارسال انجام نشد.")
                     continue
-                message = self.config.get("message", "سلام")
+                message = str(self.config.get("message", "")).strip()
+                if not message:
+                    self.history.save(url, "failed", "متن پیام خالی است")
+                    self.emit("progress", f"{n}/{total}: متن پیام خالی است؛ ارسال انجام نشد.")
+                    continue
                 field.fill(message, timeout=5000)
-                self.emit("approval", {"n": n, "total": total, "url": url, "title": title, "message": message})
-                decision = None
-                while not self.stop_event.is_set() and decision is None:
-                    try:
-                        cmd = self.decisions.get(timeout=0.25)
-                        if cmd[0] in ("approve", "skip", "stop"):
-                            decision = cmd[0]
-                    except queue.Empty:
-                        pass
-                if decision == "approve":
-                    self.send()
-                    self.history.save(url, "send_clicked", "ارسال پس از تأیید کاربر")
-                    self.emit("progress", f"{n}/{total}: کلیک ارسال انجام شد.")
-                elif decision == "skip":
-                    self.history.save(url, "skipped", "رد توسط کاربر")
-                    self.emit("progress", f"{n}/{total}: کاربر آگهی را رد کرد.")
-                elif decision == "stop":
-                    self.stop_event.set()
+                if field.input_value(timeout=3000).strip() != message:
+                    self.history.save(url, "needs_manual_check", "متن درج‌شده با متن تنظیم‌شده تطابق ندارد")
+                    self.emit("progress", f"{n}/{total}: صحت متن پیام تأیید نشد؛ ارسال انجام نشد.")
+                    continue
+                if self.stop_event.is_set():
+                    break
+                self.send()
+                self.history.save(url, "send_clicked", f"ارسال خودکار از صفحه آگهی؛ chat_url={self.page.url}")
+                self.emit("progress", f"{n}/{total}: کلیک ارسال انجام شد؛ تحویل قطعی قابل تأیید نیست.")
                 delay = max(3, int(self.config.get("delay_seconds", 8)))
                 for _ in range(delay * 4):
                     if self.stop_event.is_set():
                         break
                     time.sleep(0.25)
             except PlaywrightTimeoutError:
-                self.history.save(url, "error", "پایان مهلت انتظار")
+                self.history.save(url, "failed", "پایان مهلت انتظار")
                 self.emit("progress", f"{n}/{total}: زمان انتظار تمام شد؛ رد شد.")
             except Exception as exc:
-                self.history.save(url, "error", str(exc))
+                self.history.save(url, "failed", str(exc))
                 self.emit("progress", f"{n}/{total}: خطا: {exc}")
         self.emit("finished", "پردازش فهرست تمام شد.")
 
@@ -344,7 +367,6 @@ class App(tk.Tk):
         self.worker = None
         self.thread = None
         self.ads = []
-        self.pending_approval = False
         self.config_data = read_config()
         self.build()
         self.protocol("WM_DELETE_WINDOW", self.close)
@@ -359,6 +381,12 @@ class App(tk.Tk):
         ttk.Label(root, text="متن پیام").pack(anchor="w")
         self.message = tk.StringVar(value=self.config_data.get("message", "سلام"))
         ttk.Entry(root, textvariable=self.message).pack(fill="x", pady=(3, 9))
+        ttk.Label(root, text="شناسه آگهی‌های دارای رضایت (با ویرگول جدا کنید)").pack(anchor="w")
+        saved_ids = self.config_data.get("authorized_ad_ids", [])
+        if isinstance(saved_ids, (list, tuple, set)):
+            saved_ids = ", ".join(str(item) for item in saved_ids)
+        self.authorized_ids = tk.StringVar(value=str(saved_ids))
+        ttk.Entry(root, textvariable=self.authorized_ids).pack(fill="x", pady=(3, 9))
         bar = ttk.Frame(root)
         bar.pack(fill="x", pady=(0, 9))
         ttk.Button(bar, text="۱. اجرای Chrome", command=self.start).pack(side="left")
@@ -371,18 +399,12 @@ class App(tk.Tk):
         self.listbox.pack(fill="both", expand=True, pady=4)
         self.status = tk.StringVar(value="آماده")
         ttk.Label(root, textvariable=self.status, relief="sunken", padding=8).pack(fill="x", pady=(4, 8))
-        panel = ttk.LabelFrame(root, text="تأیید مستقل هر پیام", padding=9)
-        panel.pack(fill="x")
-        self.approval = tk.StringVar(value="هنوز آگهی‌ای برای تأیید وجود ندارد.")
-        ttk.Label(panel, textvariable=self.approval, wraplength=840).pack(anchor="w")
-        actions = ttk.Frame(panel)
-        actions.pack(fill="x", pady=(8, 0))
-        self.approve_button = ttk.Button(actions, text="تأیید و ارسال همین پیام", command=lambda: self.decide("approve"))
-        self.approve_button.pack(side="left")
-        self.skip_button = ttk.Button(actions, text="رد آگهی و رفتن به بعدی", command=lambda: self.decide("skip"))
-        self.skip_button.pack(side="left", padx=8)
-        self.approve_button.state(["disabled"])
-        self.skip_button.state(["disabled"])
+        ttk.Label(
+            root,
+            text="ارسال خودکار فقط برای شناسه‌های آگهیِ واردشده در فهرست رضایت انجام می‌شود. "
+                 "کلیک ارسال به‌تنهایی تحویل قطعی پیام را ثابت نمی‌کند.",
+            wraplength=840,
+        ).pack(anchor="w", pady=(4, 0))
 
     def start(self):
         if self.thread and self.thread.is_alive():
@@ -390,6 +412,9 @@ class App(tk.Tk):
             return
         self.config_data["group_url"] = self.group.get().strip()
         self.config_data["message"] = self.message.get()
+        self.config_data["authorized_ad_ids"] = sorted({
+            item.strip() for item in self.authorized_ids.get().split(",") if item.strip()
+        })
         write_config(self.config_data)
         self.worker = BrowserWorker(self.events, self.commands, self.decisions, self.config_data)
         self.thread = threading.Thread(target=self.worker.run, daemon=True)
@@ -458,14 +483,6 @@ class App(tk.Tk):
         entry.bind("<Return>", lambda _event: begin_collection())
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
 
-    def decide(self, decision):
-        if not self.pending_approval:
-            return
-        self.pending_approval = False
-        self.approve_button.state(["disabled"])
-        self.skip_button.state(["disabled"])
-        self.decisions.put((decision,))
-
     def stop(self):
         if self.worker:
             self.worker.stop_event.set()
@@ -483,22 +500,10 @@ class App(tk.Tk):
                     self.listbox.delete(0, tk.END)
                     for url in value:
                         self.listbox.insert(tk.END, url)
-                elif kind == "approval":
-                    self.pending_approval = True
-                    self.approve_button.state(["!disabled"])
-                    self.skip_button.state(["!disabled"])
-                    self.approval.set(
-                        f"آگهی {value['n']} از {value['total']}\\n{value['title']}\\n"
-                        f"{value['url']}\\nپیام: {value['message']}"
-                    )
-                    self.status.set("منتظر تأیید شما برای همین آگهی است.")
                 elif kind == "diagnostic":
                     self.status.set(f"گزارش ساختار صفحه ذخیره شد: {value}")
                     messagebox.showinfo("گزارش آماده شد", f"گزارش ساختار صفحه ذخیره شد:\n{value}")
                 elif kind == "finished":
-                    self.pending_approval = False
-                    self.approve_button.state(["disabled"])
-                    self.skip_button.state(["disabled"])
                     self.status.set(value)
                 elif kind == "error":
                     self.status.set(value)
