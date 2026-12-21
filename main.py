@@ -62,6 +62,17 @@ def identifier(url):
     return urlparse(url).path.rstrip("/").split("/")[-1]
 
 
+def parse_collection_limit(value):
+    """Accept any positive integer target; do not impose the old nine-ad ceiling."""
+    try:
+        limit = int(str(value).strip())
+    except (TypeError, ValueError):
+        raise ValueError("تعداد آگهی باید یک عدد صحیح مثبت باشد.") from None
+    if limit < 1:
+        raise ValueError("تعداد آگهی باید حداقل ۱ باشد.")
+    return limit
+
+
 def save_extracted_ad_ids(ad_urls):
     """Replace the ID export with the IDs from the current extraction only."""
     ids = list(dict.fromkeys(identifier(url) for url in ad_urls if valid_ad(url)))
@@ -346,13 +357,11 @@ class BrowserWorker:
             return
         save_extracted_ad_ids(found)
         try:
-            limit = int(
+            limit = parse_collection_limit(
                 requested_limit
                 if requested_limit is not None
                 else self.config.get("max_ads_per_run", 10)
             )
-            if limit < 1:
-                raise ValueError("تعداد آگهی باید حداقل ۱ باشد.")
             max_scrolls = max(1, min(500, int(self.config.get("max_scrolls", 100))))
             self.config["max_ads_per_run"] = limit
             self.config["max_scrolls"] = max_scrolls
@@ -868,9 +877,7 @@ class App(tk.Tk):
 
         def begin_collection():
             try:
-                ad_limit = int(count_var.get().strip())
-                if ad_limit < 1:
-                    raise ValueError
+                ad_limit = parse_collection_limit(count_var.get())
             except ValueError:
                 messagebox.showerror(
                     "تعداد نامعتبر",
