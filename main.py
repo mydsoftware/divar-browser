@@ -101,7 +101,7 @@ def create_authorized_from_extracted(confirmed=False, extracted_path=None, autho
         return False
     temporary_file = destination.with_name(destination.name + ".tmp")
     try:
-        temporary_file.write_text("".join(f"{ad_id}\\n" for ad_id in ids), encoding="utf-8")
+        temporary_file.write_text("".join(f"{ad_id}\n" for ad_id in ids), encoding="utf-8")
         temporary_file.replace(destination)
     except OSError:
         try:
@@ -577,8 +577,8 @@ class App(tk.Tk):
                     else:
                         approved = messagebox.askyesno(
                             "تأیید رضایت صاحبان آگهی",
-                            f"{value} آگهی استخراج شد.\\n\\n"
-                            "آیا تأیید می‌کنید صاحبان تمام این آگهی‌ها برای دریافت پیام رضایت داده‌اند؟\\n\\n"
+                            f"{value} آگهی استخراج شد.\n\n"
+                            "آیا تأیید می‌کنید صاحبان تمام این آگهی‌ها برای دریافت پیام رضایت داده‌اند؟\n\n"
                             "فقط با تأیید رضایت واقعی ادامه دهید.",
                             parent=self,
                         )
