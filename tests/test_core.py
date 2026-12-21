@@ -24,6 +24,13 @@ class UrlValidationTests(unittest.TestCase):
         self.assertEqual(main.identifier("https://divar.ir/v/abc123?ref=home"), "abc123")
 
 
+class CollectionLimitTests(unittest.TestCase):
+    def test_default_collection_limit_is_ten(self):
+        import json
+        config = json.loads((main.ROOT / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(config["max_ads_per_run"], 10)
+
+
 class HistoryTests(unittest.TestCase):
     def test_only_completed_decisions_are_skipped(self):
         with tempfile.TemporaryDirectory() as temp_dir:
