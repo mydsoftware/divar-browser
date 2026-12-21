@@ -96,7 +96,12 @@ class BrowserWorker:
                     if cmd[0] == "collect":
                         self.collect()
                     elif cmd[0] == "process":
-                        self.process_all()
+                        if not getattr(self, "processing", False):
+                            self.processing = True
+                            try:
+                                self.process_all()
+                            finally:
+                                self.processing = False
                     elif cmd[0] == "stop":
                         self.stop_event.set()
                 context.close()
