@@ -28,7 +28,12 @@ def write_config(data):
 
 def valid_ad(url):
     p = urlparse(url)
-    return p.scheme in ("http", "https") and p.netloc.endswith("divar.ir") and p.path.startswith("/v/")
+    host = (p.hostname or "").lower()
+    return (
+        p.scheme in ("http", "https")
+        and (host == "divar.ir" or host.endswith(".divar.ir"))
+        and p.path.startswith("/v/")
+    )
 
 
 def identifier(url):
@@ -59,8 +64,8 @@ class History:
 
 
 class BrowserWorker:
-    def __init__(self, events, commands, config):
-        self.events, self.commands, self.config = events, commands, config
+    def __init__(self, events, commands, decisions, config):
+        self.events, self.commands, self.decisions, self.config = events, commands, decisions, config
         self.stop_event = threading.Event()
         self.page = None
         self.ads = []
@@ -113,7 +118,8 @@ class BrowserWorker:
                         found.append(clean)
                 self.page.mouse.wheel(0, 1300)
                 self.page.wait_for_timeout(850)
-            self.ads = found[:int(self.config.get("max_ads_per_run", 30))]
+            limit = int(self.config.get("max_ads_per_run", 0))
+            self.ads = found[:limit] if limit > 0 else found
             self.emit("ads", self.ads)
             self.emit("status", f"{len(self.ads)} آگهی پیدا شد. برای شروع، پردازش ترتیبی را بزنید.")
         except Exception as exc:
@@ -180,7 +186,7 @@ class BrowserWorker:
                 decision = None
                 while not self.stop_event.is_set() and decision is None:
                     try:
-                        cmd = self.commands.get(timeout=0.25)
+                        cmd = self.decisions.get(timeout=0.25)
                         if cmd[0] in ("approve", "skip", "stop"):
                             decision = cmd[0]
                     except queue.Empty:
@@ -214,10 +220,11 @@ class App(tk.Tk):
         self.title("Divar Browser — دستیار پیام دیوار")
         self.geometry("900x660")
         self.minsize(760, 540)
-        self.events, self.commands = queue.Queue(), queue.Queue()
+        self.events, self.commands, self.decisions = queue.Queue(), queue.Queue(), queue.Queue()
         self.worker = None
         self.thread = None
         self.ads = []
+        self.pending_approval = False
         self.config_data = read_config()
         self.build()
         self.protocol("WM_DELETE_WINDOW", self.close)
@@ -237,7 +244,7 @@ class App(tk.Tk):
         ttk.Button(bar, text="۱. اجرای Chrome", command=self.start).pack(side="left")
         ttk.Button(bar, text="۲. جمع‌آوری آگهی‌ها", command=lambda: self.commands.put(("collect",))).pack(side="left", padx=5)
         ttk.Button(bar, text="۳. شروع پردازش ترتیبی", command=lambda: self.commands.put(("process",))).pack(side="left")
-        ttk.Button(bar, text="توقف", command=lambda: self.commands.put(("stop",))).pack(side="right")
+        ttk.Button(bar, text="توقف", command=self.stop).pack(side="right")
         ttk.Label(root, text="آگهی‌های پیدا شده").pack(anchor="w")
         self.listbox = tk.Listbox(root, height=16)
         self.listbox.pack(fill="both", expand=True, pady=4)
@@ -249,8 +256,12 @@ class App(tk.Tk):
         ttk.Label(panel, textvariable=self.approval, wraplength=840).pack(anchor="w")
         actions = ttk.Frame(panel)
         actions.pack(fill="x", pady=(8, 0))
-        ttk.Button(actions, text="تأیید و ارسال همین پیام", command=lambda: self.commands.put(("approve",))).pack(side="left")
-        ttk.Button(actions, text="رد آگهی و رفتن به بعدی", command=lambda: self.commands.put(("skip",))).pack(side="left", padx=8)
+        self.approve_button = ttk.Button(actions, text="تأیید و ارسال همین پیام", command=lambda: self.decide("approve"))
+        self.approve_button.pack(side="left")
+        self.skip_button = ttk.Button(actions, text="رد آگهی و رفتن به بعدی", command=lambda: self.decide("skip"))
+        self.skip_button.pack(side="left", padx=8)
+        self.approve_button.state(["disabled"])
+        self.skip_button.state(["disabled"])
 
     def start(self):
         if self.thread and self.thread.is_alive():
@@ -259,9 +270,23 @@ class App(tk.Tk):
         self.config_data["group_url"] = self.group.get().strip()
         self.config_data["message"] = self.message.get()
         write_config(self.config_data)
-        self.worker = BrowserWorker(self.events, self.commands, self.config_data)
+        self.worker = BrowserWorker(self.events, self.commands, self.decisions, self.config_data)
         self.thread = threading.Thread(target=self.worker.run, daemon=True)
         self.thread.start()
+
+    def decide(self, decision):
+        if not self.pending_approval:
+            return
+        self.pending_approval = False
+        self.approve_button.state(["disabled"])
+        self.skip_button.state(["disabled"])
+        self.decisions.put((decision,))
+
+    def stop(self):
+        if self.worker:
+            self.worker.stop_event.set()
+            self.decisions.put(("stop",))
+        self.status.set("درخواست توقف ثبت شد...")
 
     def poll(self):
         try:
@@ -275,11 +300,19 @@ class App(tk.Tk):
                     for url in value:
                         self.listbox.insert(tk.END, url)
                 elif kind == "approval":
+                    self.pending_approval = True
+                    self.approve_button.state(["!disabled"])
+                    self.skip_button.state(["!disabled"])
                     self.approval.set(
                         f"آگهی {value['n']} از {value['total']}\\n{value['title']}\\n"
                         f"{value['url']}\\nپیام: {value['message']}"
                     )
                     self.status.set("منتظر تأیید شما برای همین آگهی است.")
+                elif kind == "finished":
+                    self.pending_approval = False
+                    self.approve_button.state(["disabled"])
+                    self.skip_button.state(["disabled"])
+                    self.status.set(value)
                 elif kind == "error":
                     self.status.set(value)
                     messagebox.showerror("خطا", value)
@@ -291,8 +324,8 @@ class App(tk.Tk):
         if self.thread and self.thread.is_alive():
             if not messagebox.askyesno("خروج", "عملیات متوقف و برنامه بسته شود؟"):
                 return
-            self.commands.put(("stop",))
-            self.after(600, self.destroy)
+            self.stop()
+            self.after(1000, self.destroy)
         else:
             self.destroy()
 
