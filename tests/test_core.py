@@ -28,6 +28,12 @@ class DivarDomSelectorTests(unittest.TestCase):
     def test_chat_button_uses_confirmed_accessible_name(self):
         self.assertEqual(main.CHAT_BUTTON_NAME, "چت")
 
+    def test_chat_url_pattern_matches_observed_divar_chat_route(self):
+        self.assertRegex("https://divar.ir/chat/gaoGVQlL", main.CHAT_URL_PATTERN)
+        self.assertRegex("https://www.divar.ir/chat/abc123", main.CHAT_URL_PATTERN)
+        self.assertNotRegex("https://divar.ir/v/gaoGVQlL", main.CHAT_URL_PATTERN)
+        self.assertNotRegex("https://divar.ir/chat", main.CHAT_URL_PATTERN)
+
     def test_composer_targets_chat_textarea_not_ad_note(self):
         self.assertEqual(
             main.MESSAGE_COMPOSER_SELECTOR,
