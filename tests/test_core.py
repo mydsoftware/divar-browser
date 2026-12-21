@@ -73,6 +73,29 @@ class CollectionLimitTests(unittest.TestCase):
         self.assertEqual(config["max_ads_per_run"], 10)
 
 
+class ConsentCreationWorkflowTests(unittest.TestCase):
+    def test_allowlist_is_created_only_after_explicit_confirmation(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            extracted = Path(temp_dir) / "extracted_ad_ids.txt"
+            authorized = Path(temp_dir) / "authorized_ad_ids.txt"
+            extracted.write_text("abc123\\nxyz789\\n", encoding="utf-8")
+            self.assertFalse(main.create_authorized_from_extracted(
+                confirmed=False, extracted_path=extracted, authorized_path=authorized
+            ))
+            self.assertFalse(authorized.exists())
+            self.assertTrue(main.create_authorized_from_extracted(
+                confirmed=True, extracted_path=extracted, authorized_path=authorized
+            ))
+            self.assertEqual(authorized.read_text(encoding="utf-8"), extracted.read_text(encoding="utf-8"))
+
+    def test_new_extraction_clears_previous_authorization(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            authorized = Path(temp_dir) / "authorized_ad_ids.txt"
+            authorized.write_text("old_id\\n", encoding="utf-8")
+            main.clear_authorized_ad_ids(authorized)
+            self.assertFalse(authorized.exists())
+
+
 class ConsentAllowlistTests(unittest.TestCase):
     def test_reads_one_valid_id_per_line_and_deduplicates(self):
         with tempfile.TemporaryDirectory() as temp_dir:
