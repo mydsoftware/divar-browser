@@ -26,8 +26,26 @@ class UrlValidationTests(unittest.TestCase):
 
 class CollectionLimitTests(unittest.TestCase):
     def test_default_collection_limit_is_ten(self):
+        self.assertEqual(main.DEFAULT_CONFIG["max_ads_per_run"], 10)
+
+    def test_read_config_preserves_custom_collection_limit(self):
         import json
-        config = json.loads((main.ROOT / "config.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_path = Path(temp_dir) / "config.json"
+            config_path.write_text(
+                json.dumps({"max_ads_per_run": 5}),
+                encoding="utf-8",
+            )
+            with patch.object(main, "CONFIG", config_path):
+                config = main.read_config()
+        self.assertEqual(config["max_ads_per_run"], 5)
+        self.assertEqual(config["delay_seconds"], 8)
+
+    def test_read_config_uses_defaults_when_file_is_missing(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_path = Path(temp_dir) / "missing.json"
+            with patch.object(main, "CONFIG", config_path):
+                config = main.read_config()
         self.assertEqual(config["max_ads_per_run"], 10)
 
 
