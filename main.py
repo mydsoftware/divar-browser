@@ -281,7 +281,7 @@ class BrowserWorker:
             if self.stop_event.is_set():
                 break
             if not is_authorized_ad(url, self.config):
-                self.history.save(url, "skipped", "شناسه آگهی در فهرست مخاطبان دارای رضایت نیست")
+                self.history.save(url, "needs_manual_check", "شناسه آگهی در فهرست مخاطبان دارای رضایت نیست")
                 self.emit("progress", f"{n}/{total}: آگهی در فهرست مجاز نیست؛ ارسال انجام نشد.")
                 continue
             if self.history.exists(identifier(url)):
