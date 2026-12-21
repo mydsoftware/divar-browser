@@ -1,5 +1,7 @@
+import queue
 import tempfile
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -180,6 +182,95 @@ class UniqueAdCollectionTests(unittest.TestCase):
             main.collect_unique_ad_urls(links, seen, 10),
             ["https://divar.ir/v/valid"],
         )
+
+
+
+class CollectionSafetyTests(unittest.TestCase):
+    def test_zero_limit_returns_no_ads(self):
+        self.assertEqual(main.collect_unique_ad_urls(
+            ["https://divar.ir/v/a"], set(), 0
+        ), [])
+
+    def test_collection_finishes_at_target(self):
+        self.assertTrue(main.should_finish_collection(10, 10, False, 0, 0))
+
+    def test_collection_finishes_only_after_confirmed_bottom_without_growth(self):
+        self.assertFalse(main.should_finish_collection(8, 20, True, 1, 1))
+        self.assertTrue(main.should_finish_collection(8, 20, True, 2, 2))
+
+    def test_collection_has_a_hard_no_growth_bound(self):
+        self.assertTrue(main.should_finish_collection(3, 20, False, 6, 0))
+
+    def test_detects_only_divar_http_429(self):
+        self.assertTrue(main.is_divar_rate_limit_response(
+            SimpleNamespace(url="https://divar.ir/v/search", status=429)
+        ))
+        self.assertTrue(main.is_divar_rate_limit_response(
+            SimpleNamespace(url="https://api.divar.ir/v1/search", status=429)
+        ))
+        self.assertFalse(main.is_divar_rate_limit_response(
+            SimpleNamespace(url="https://example.com/v/search", status=429)
+        ))
+        self.assertFalse(main.is_divar_rate_limit_response(
+            SimpleNamespace(url="https://divar.ir/v/search", status=503)
+        ))
+
+    def test_collect_handles_virtualized_batches_of_more_than_nine_ads(self):
+        # Each batch represents a virtualized list replacing most previously rendered cards.
+        batches = []
+        start = 0
+        for _ in range(7):
+            batches.append([
+                f"https://divar.ir/v/ad-{index}"
+                for index in range(start, min(start + 9, 50))
+            ])
+            start += 7
+
+        class FakePage:
+            def __init__(self, values):
+                self.values = values
+                self.index = 0
+
+            def evaluate(self, script):
+                if script == main._LISTING_STATE_JS:
+                    return {
+                        "links": self.values[self.index],
+                        "top": self.index * 700,
+                        "height": 10000,
+                        "client": 900,
+                        "atBottom": self.index == len(self.values) - 1,
+                    }
+                if script == main._SCROLL_LISTING_JS:
+                    previous = self.index
+                    self.index = min(self.index + 1, len(self.values) - 1)
+                    return {
+                        "moved": self.index > previous,
+                        "atBottom": self.index == len(self.values) - 1,
+                    }
+                raise AssertionError("Unexpected page evaluation script")
+
+            def wait_for_function(self, *args, **kwargs):
+                return True
+
+            def wait_for_timeout(self, _milliseconds):
+                return None
+
+        worker = main.BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {
+            "max_ads_per_run": 50,
+            "max_scrolls": 20,
+        })
+        worker.page = FakePage(batches)
+        with patch.object(main, "clear_authorized_ad_ids"), \
+             patch.object(main, "save_extracted_ad_ids"), \
+             patch.object(main, "write_config"):
+            worker.collect(50)
+
+        self.assertEqual(len(worker.ads), 50)
+        self.assertEqual(len(set(worker.ads)), 50)
+        self.assertEqual(worker.ads[0], "https://divar.ir/v/ad-0")
+        self.assertEqual(worker.ads[-1], "https://divar.ir/v/ad-49")
+
+
 
 
 if __name__ == "__main__":
