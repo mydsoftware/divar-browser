@@ -24,6 +24,21 @@ class UrlValidationTests(unittest.TestCase):
         self.assertEqual(main.identifier("https://divar.ir/v/abc123?ref=home"), "abc123")
 
 
+class DivarDomSelectorTests(unittest.TestCase):
+    def test_chat_button_uses_confirmed_accessible_name(self):
+        self.assertEqual(main.CHAT_BUTTON_NAME, "چت")
+
+    def test_composer_targets_chat_textarea_not_ad_note(self):
+        self.assertEqual(
+            main.MESSAGE_COMPOSER_SELECTOR,
+            'textarea[placeholder="متنی بنویسید"]',
+        )
+        self.assertNotEqual(
+            main.MESSAGE_COMPOSER_SELECTOR,
+            'textarea[placeholder="یادداشت شما..."]',
+        )
+
+
 class CollectionLimitTests(unittest.TestCase):
     def test_default_collection_limit_is_ten(self):
         self.assertEqual(main.DEFAULT_CONFIG["max_ads_per_run"], 10)
