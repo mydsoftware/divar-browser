@@ -113,6 +113,13 @@ class ProfileStore:
         if profile.get("legacy"):
             # Keep the existing default Chrome session and files in place.
             chrome_relative = self.defaults.get("profile_dir", "chrome_profile")
+            if config_path.exists():
+                try:
+                    legacy_config = json.loads(config_path.read_text(encoding="utf-8"))
+                    if isinstance(legacy_config, dict):
+                        chrome_relative = legacy_config.get("profile_dir", chrome_relative)
+                except (OSError, UnicodeError, json.JSONDecodeError):
+                    pass
         else:
             chrome_relative = "chrome_profile"
         chrome_relative_path = Path(chrome_relative)
