@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 import queue
-import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, simpledialog, ttk
 
 from browser.worker import BrowserWorker
+from core.controller import ApplicationController
 from core.ads import parse_collection_limit, responsive_column_count
 from core.settings import DEFAULT_CONFIG
 from messaging.consent import create_authorized_from_extracted
@@ -26,7 +26,10 @@ class App(tk.Tk):
         initial_height = min(760, max(420, screen_height - 100))
         self.geometry(f"{initial_width}x{initial_height}")
         self.minsize(460, 380)
-        self.events, self.commands, self.decisions = queue.Queue(), queue.Queue(), queue.Queue()
+        self.controller = ApplicationController(BrowserWorker)
+        self.events = self.controller.events
+        self.commands = self.controller.commands
+        self.decisions = self.controller.decisions
         self.worker = None
         self.thread = None
         self.ads = []
@@ -307,11 +310,8 @@ class App(tk.Tk):
             self.status.set("Chrome از قبل اجرا شده است.")
             return
         self._save_profile_config()
-        self.worker = BrowserWorker(
-            self.events, self.commands, self.decisions, dict(self.config_data)
-        )
-        self.thread = threading.Thread(target=self.worker.run, daemon=True)
-        self.thread.start()
+        self.worker = self.controller.start(dict(self.config_data))
+        self.thread = self.controller.thread
 
     def _worker_ready(self):
         if not self.thread or not self.thread.is_alive():
@@ -434,9 +434,9 @@ class App(tk.Tk):
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
 
     def stop(self):
-        if self.worker:
-            self.worker.stop_event.set()
-            self.decisions.put(("stop",))
+        self.controller.stop()
+        self.worker = self.controller.worker
+        self.thread = self.controller.thread
         self.status.set("درخواست توقف ثبت شد...")
 
     def poll(self):
