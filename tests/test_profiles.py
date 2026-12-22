@@ -127,6 +127,45 @@ class ProfileStoreTests(unittest.TestCase):
             with self.assertRaises(ProfileStoreError):
                 ProfileStore(root, DEFAULTS)
 
+    def test_legacy_profile_preserves_custom_absolute_chrome_directory(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir) / "app"
+            root.mkdir()
+            external_chrome = Path(temp_dir) / "existing_chrome_session"
+            external_chrome.mkdir()
+            (root / "config.json").write_text(json.dumps({
+                "profile_dir": str(external_chrome),
+            }), encoding="utf-8")
+            store = ProfileStore(root, DEFAULTS)
+            config = store.load_config()
+            self.assertEqual(Path(config["_profile_dir"]), external_chrome)
+
+    def test_manifest_rejects_shared_profile_data_directory(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            (root / "profiles.json").write_text(json.dumps({
+                "version": 1,
+                "active_profile_id": "default",
+                "profiles": [
+                    {
+                        "id": "default",
+                        "name": "پیش‌فرض",
+                        "data_dir": ".",
+                        "config_path": "config.json",
+                        "legacy": True,
+                    },
+                    {
+                        "id": "p-second",
+                        "name": "دوم",
+                        "data_dir": ".",
+                        "config_path": "config.json",
+                        "legacy": False,
+                    },
+                ],
+            }), encoding="utf-8")
+            with self.assertRaises(ProfileStoreError):
+                ProfileStore(root, DEFAULTS)
+
     def test_profile_id_is_unique_and_safe_for_filesystem(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             store = ProfileStore(Path(temp_dir), DEFAULTS)
