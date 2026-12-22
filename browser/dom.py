@@ -17,10 +17,26 @@ _LISTING_STATE_JS = """() => {
     const top = target.scrollTop || 0;
     const height = target.scrollHeight || root.scrollHeight;
     const client = target.clientHeight || window.innerHeight;
-    const links = Array.from(document.querySelectorAll('a[href*="/v/"]'))
-        .map((a) => a.href);
+    const anchors = Array.from(document.querySelectorAll('a[href*="/v/"]'));
+    const items = anchors.map((a) => {
+        let card = a;
+        for (let depth = 0; depth < 5; depth += 1) {
+            const parent = card.parentElement;
+            if (!parent) break;
+            const text = (parent.innerText || '').trim();
+            const linkCount = parent.querySelectorAll('a[href*="/v/"]').length;
+            if (linkCount > 3 || text.length > 1800) break;
+            card = parent;
+        }
+        return {
+            url: a.href,
+            text: (card.innerText || a.innerText || '').trim().replace(/\\s+/g, ' ').slice(0, 1800)
+        };
+    });
+    const links = items.map((item) => item.url);
     return {
         links,
+        items,
         top,
         height,
         client,
