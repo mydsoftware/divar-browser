@@ -425,7 +425,7 @@ class ProfileDataIsolationTests(unittest.TestCase):
                     ["https://divar.ir/v/a1", "https://divar.ir/v/a2"],
                     profile_file,
                 )
-            self.assertEqual(profile_file.read_text(encoding="utf-8"), "a1\\na2\\n")
+            self.assertEqual(profile_file.read_text(encoding="utf-8"), "a1\na2\n")
             self.assertFalse(default_file.exists())
 
     def test_consent_allowlists_do_not_cross_profiles(self):
@@ -435,7 +435,7 @@ class ProfileDataIsolationTests(unittest.TestCase):
             consent_a = root / "a" / "authorized.txt"
             consent_b = root / "b" / "authorized.txt"
             extracted_a.parent.mkdir(parents=True)
-            extracted_a.write_text("ad-a\\n", encoding="utf-8")
+            extracted_a.write_text("ad-a\n", encoding="utf-8")
             self.assertTrue(main.create_authorized_from_extracted(
                 confirmed=True,
                 extracted_path=extracted_a,
