@@ -195,15 +195,15 @@ class FilterManagerDialog(tk.Toplevel):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(0, weight=1)
         self.tree = ttk.Treeview(
-            self, columns=("category", "city", "target"), show="headings", selectmode="browse"
+            self, columns=("name", "category", "city", "target"),
+            show="headings", selectmode="browse"
         )
         for col, label, width in (
-            ("category", "دسته", 130), ("city", "شهر / محله", 180), ("target", "تعداد هدف", 90)
+            ("name", "نام فیلتر", 230), ("category", "دسته", 130),
+            ("city", "شهر / محله", 180), ("target", "تعداد هدف", 90)
         ):
             self.tree.heading(col, text=label)
-            self.tree.column(col, width=width, anchor="center")
-        self.tree.heading("#0", text="نام فیلتر")
-        self.tree.column("#0", width=250, anchor="e")
+            self.tree.column(col, width=width, anchor="e" if col == "name" else "center")
         self.tree.grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
         scrollbar = ttk.Scrollbar(self, orient="vertical", command=self.tree.yview)
         scrollbar.grid(row=0, column=1, sticky="ns", pady=10)
@@ -228,8 +228,8 @@ class FilterManagerDialog(tk.Toplevel):
             self._items[item["id"]] = item
             location = " / ".join(part for part in (item["city"], item["neighborhood"]) if part)
             self.tree.insert(
-                "", "end", iid=item["id"], text=item["name"],
-                values=(category_labels.get(item["category_id"], item["category_id"]), location, item["target_count"]),
+                "", "end", iid=item["id"],
+                values=(item["name"], category_labels.get(item["category_id"], item["category_id"]), location, item["target_count"]),
             )
         if selected_id and selected_id in self._items:
             self.tree.selection_set(selected_id)
