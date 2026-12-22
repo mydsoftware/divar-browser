@@ -27,8 +27,21 @@ DETAIL_PAYLOAD_JS = r"""() => {
     const value = node.nextElementSibling;
     if (value && value.tagName === 'DD') addPair(node.innerText, value.innerText);
   }
-  // Table rows are accepted only when the first cell is an explicit header.
-  for (const row of document.querySelectorAll('tr')) {
+  // Divar groups several labels in one heading row and their values in the
+  // immediately following data row. Pair cells by column, never by row text.
+  for (const heading of document.querySelectorAll('tr.kt-group-row__heading')) {
+    const data = heading.nextElementSibling;
+    if (!data || !data.matches('tr.kt-group-row__data-row')) continue;
+    const labels = Array.from(heading.querySelectorAll(':scope > th'))
+      .map((cell) => clean(cell.innerText, 100));
+    const values = Array.from(data.querySelectorAll(':scope > td'))
+      .map((cell) => clean(cell.innerText, 500));
+    for (let index = 0; index < Math.min(labels.length, values.length); index++) {
+      addPair(labels[index], values[index]);
+    }
+  }
+  // Retain support for conventional tables, excluding Divar's grouped rows.
+  for (const row of document.querySelectorAll('tr:not(.kt-group-row__heading):not(.kt-group-row__data-row)')) {
     const header = row.querySelector(':scope > th');
     const value = row.querySelector(':scope > td');
     if (header && value) addPair(header.innerText, value.innerText);
