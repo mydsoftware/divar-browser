@@ -10,7 +10,10 @@ from core.tasks import TaskManager
 class ApplicationController:
     """Coordinates UI commands, worker events, and the single background task."""
 
-    def __init__(self, worker_factory):
+    def __init__(self, worker_factory=None):
+        if worker_factory is None:
+            from browser.worker import BrowserWorker
+            worker_factory = BrowserWorker
         self.events = queue.Queue()
         self.commands = queue.Queue()
         self.decisions = queue.Queue()
