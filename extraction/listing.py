@@ -13,7 +13,10 @@ def normalize_ad_url(value):
             return ""
         if parsed.username or parsed.password or parsed.port not in (None, 443, 80):
             return ""
-        if not parsed.path.startswith("/v/") or len(parsed.path.strip("/").split("/")) != 2:
+        segments = parsed.path.strip("/").split("/")
+        # Current Divar links use /v/<slug>/<token>; retain /v/<token>
+        # compatibility for older or simplified public listing URLs.
+        if not parsed.path.startswith("/v/") or len(segments) not in (2, 3) or any(not part for part in segments):
             return ""
         return urlunsplit(("https", "divar.ir", parsed.path.rstrip("/"), "", ""))
     except (TypeError, ValueError):
