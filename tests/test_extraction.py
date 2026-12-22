@@ -70,8 +70,9 @@ class DetailExtractionTests(unittest.TestCase):
         self.assertNotIn("phone", record)
 
     def test_dom_collector_pairs_divar_grouped_table_cells_by_column(self):
-        self.assertIn("tr.kt-group-row__heading", DETAIL_PAYLOAD_JS)
-        self.assertIn("tr.kt-group-row__data-row", DETAIL_PAYLOAD_JS)
+        self.assertIn("table.querySelector('tr.kt-group-row__heading')", DETAIL_PAYLOAD_JS)
+        self.assertIn("table.querySelector('tr.kt-group-row__data-row')", DETAIL_PAYLOAD_JS)
+        self.assertNotIn("heading.nextElementSibling", DETAIL_PAYLOAD_JS)
         self.assertIn("Math.min(labels.length, values.length)", DETAIL_PAYLOAD_JS)
         self.assertIn("value.tagName === 'DD'", DETAIL_PAYLOAD_JS)
         self.assertIn(".kt-base-row.kt-unexpandable-row", DETAIL_PAYLOAD_JS)
@@ -112,6 +113,44 @@ class DetailExtractionTests(unittest.TestCase):
             {"label": "امکانات", "value": "آسانسور", "icon": "elevator"},
             {"label": "امکانات", "value": "پارکینگ", "icon": "parking"},
             {"label": "امکانات", "value": "انباری", "icon": "cabinet"},
+        ])
+
+    def test_filters_divar_ui_prompts_and_non_ad_images(self):
+        payload = {
+            "url": "https://divar.ir/v/slug/waBM91jK",
+            "title": "عنوان کامل آگهی",
+            "price": "۱۲۰۰۰۰۰۰۰۰۰ تومان",
+            "location": "دزفول",
+            "attributes": [
+                {"label": "تصویر‌ها برای همین ملک است؟", "value": "خیر"},
+                {"label": "متراژ", "value": "۹۱"},
+                {"label": "طبقه", "value": "۵"},
+            ],
+            "imageUrls": [
+                "https://s100.divarcdn.com/web-assets/publics/android-chrome-512x512.png",
+                "https://mapimage.divarcdn.com/v8/mapimage?x=1",
+                "https://s100.divarcdn.com/static/photo/neda/webp_post/example.webp",
+            ],
+        }
+        record = parse_detail_payload(payload)
+        self.assertEqual(record["attributes"], [
+            {"label": "متراژ", "value": "۹۱"},
+            {"label": "طبقه", "value": "۵"},
+        ])
+        self.assertEqual(record["image_urls"], [
+            "https://s100.divarcdn.com/static/photo/neda/webp_post/example.webp"
+        ])
+        self.assertEqual(record["warnings"], [])
+
+    def test_reports_only_fields_that_are_actually_missing(self):
+        record = parse_detail_payload({
+            "url": "https://divar.ir/v/partial",
+            "title": "عنوان",
+            "attributes": [{"label": "اتاق", "value": "۲"}],
+        })
+        self.assertEqual(record["warnings"], [
+            "قیمت از DOM یا متادیتای قابل دسترس استخراج نشد.",
+            "موقعیت مکانی از DOM یا متادیتای قابل دسترس استخراج نشد.",
         ])
 
     def test_prefers_real_estate_schema_over_generic_website_schema(self):
