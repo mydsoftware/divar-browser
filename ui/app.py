@@ -541,6 +541,7 @@ class App(tk.Tk):
         self._active_run_db_path = self.config_data["_db_path"]
         self._collection_pending = True
         self.ads = []
+        self.worker.ads = []
         self.listbox.delete(0, tk.END)
         self.controller.command("run_filter", spec)
         self.status.set(f"فیلتر «{spec['name']}» برای {spec['target_count']} آگهی در صف اجرا قرار گرفت.")
@@ -636,7 +637,7 @@ class App(tk.Tk):
 
     def _extracted_result_count(self):
         if not getattr(self.worker, "collecting", False):
-            return len(self.ads)
+            return len(getattr(self.worker, "ads", self.ads))
         path = self.config_data.get("_extracted_ids_file")
         try:
             return len([
