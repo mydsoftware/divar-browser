@@ -73,17 +73,17 @@
 
 ## فاز دو — تفکیک و ماژولار کردن هسته برنامه
 
-**وضعیت: IN_PROGRESS — سرویس‌های core، Worker مرورگر، Repository تاریخچه، رضایت و UI به بسته‌های مستقل منتقل شده‌اند؛ تست CI و بازبینی قراردادها در جریان است.**
+**وضعیت: IN_PROGRESS — سرویس‌های core، Browser Worker، Repository، رضایت، UI، Application Controller و Task Manager تفکیک شده‌اند؛ تست CI و تست عملی ویندوز باقی است.**
 
 **وابستگی: فاز یک (DONE)**
 
 ### کارها
 - [x] جداسازی UI از منطق عملیات در بسته ui.
-- [ ] ایجاد Application Controller و Task Manager مستقل.
+- [x] ایجاد Application Controller و Task Manager مستقل.
 - [x] ایجاد لایه Repository برای دسترسی به SQLite.
 - [x] تعریف مرز ماژول Browser Worker، اسکریپت‌های DOM و سرویس‌های دامنه.
 - [x] جداسازی رضایت و allowlist پیام‌رسانی.
-- [ ] تکمیل قراردادهای event و لغو عملیات با تایپ‌های مشخص.
+- [x] تعریف قراردادهای تایپ‌شده AppEvent، WorkerCommand و WorkerDecision؛ لغو عملیات با stop_event و TaskManager.
 - [x] حفظ نقطه ورود main.py و جریان اجرای فعلی.
 
 ### ساختار هدف
