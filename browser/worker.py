@@ -40,6 +40,9 @@ from browser.dom import (
 )
 from filters.engine import collect_matching_ad_items
 from filters.spec import normalize_filter_spec
+from extraction.detail import extract_detail_payload
+from extraction.listing import normalize_listing_items
+from extraction.repository import DetailRepository
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "divar_assistant.db"
@@ -115,6 +118,8 @@ class BrowserWorker:
                         except Exception as exc:
                             self.config.pop("_active_filter_spec", None)
                             self.emit("error", f"فیلتر اجرا نشد: {exc}")
+                    elif cmd[0] == "extract_details":
+                        self.extract_details()
                     elif cmd[0] == "process":
                         if not self.processing:
                             self.processing = True
@@ -200,6 +205,7 @@ class BrowserWorker:
                 items = state.get("items")
                 if items is None:
                     items = state.get("links", [])
+                items = normalize_listing_items(items)
                 matching, observed = collect_matching_ad_items(
                     items, seen, limit - len(found),
                     include_keywords, exclude_keywords,
@@ -273,6 +279,53 @@ class BrowserWorker:
             self.emit("error", f"خطا در جمع‌آوری: {exc}")
         finally:
             self.collecting = False
+
+    def extract_details(self):
+        """Extract public detail metadata for the current URL list; never send messages."""
+        if not self.ads:
+            self.emit("status", "ابتدا فهرست آگهی‌ها را جمع‌آوری کنید.")
+            return
+        if self.rate_limited.is_set():
+            self.emit("details_stopped", {"records": 0, "errors": 0, "reason": "http_429"})
+            return
+        output_path = self.config.get("_extracted_details_file")
+        if not output_path:
+            self.emit("error", "مسیر ذخیره جزئیات این پروفایل تنظیم نشده است.")
+            return
+        repository = DetailRepository(output_path)
+        records, errors = 0, 0
+        total = len(self.ads)
+        self.emit("status", f"استخراج جزئیات {total} آگهی شروع شد؛ برای توقف از دکمه توقف استفاده کنید.")
+        try:
+            for index, url in enumerate(list(dict.fromkeys(self.ads)), 1):
+                if self.stop_event.is_set():
+                    self.emit("details_stopped", {"records": records, "errors": errors, "reason": "user"})
+                    return
+                if self.rate_limited.is_set():
+                    self.emit("details_stopped", {"records": records, "errors": errors, "reason": "http_429"})
+                    return
+                try:
+                    self.emit("detail_progress", f"{index}/{total}: دریافت جزئیات آگهی...")
+                    self.page.goto(url, wait_until="domcontentloaded", timeout=45000)
+                    if self.rate_limited.is_set():
+                        self.emit("details_stopped", {"records": records, "errors": errors, "reason": "http_429"})
+                        return
+                    if not valid_ad(self.page.url) or identifier(self.page.url) != identifier(url):
+                        raise ValueError("صفحه بازشده با شناسه آگهی انتخابی تطابق ندارد.")
+                    self.page.wait_for_timeout(350)
+                    record = extract_detail_payload(self.page, url)
+                    repository.append(record)
+                    records += 1
+                    self.emit("detail_progress", f"{index}/{total}: جزئیات ذخیره شد.")
+                except PlaywrightTimeoutError:
+                    errors += 1
+                    self.emit("detail_progress", f"{index}/{total}: مهلت بارگذاری تمام شد؛ این آگهی رد شد.")
+                except Exception as exc:
+                    errors += 1
+                    self.emit("detail_progress", f"{index}/{total}: استخراج این آگهی ناموفق بود: {exc}")
+            self.emit("details_complete", {"records": records, "errors": errors, "path": str(output_path)})
+        except Exception as exc:
+            self.emit("error", f"خطا در ذخیره جزئیات آگهی‌ها: {exc}")
 
     def inspect_dom(self):
         """Save a privacy-conscious inventory of visible interactive controls on the current page."""
