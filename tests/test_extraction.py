@@ -69,10 +69,29 @@ class DetailExtractionTests(unittest.TestCase):
         ])
         self.assertNotIn("phone", record)
 
-    def test_dom_collector_requires_semantic_definition_and_table_pairs(self):
+    def test_dom_collector_pairs_divar_grouped_table_cells_by_column(self):
+        self.assertIn("tr.kt-group-row__heading", DETAIL_PAYLOAD_JS)
+        self.assertIn("tr.kt-group-row__data-row", DETAIL_PAYLOAD_JS)
+        self.assertIn("Math.min(labels.length, values.length)", DETAIL_PAYLOAD_JS)
         self.assertIn("value.tagName === 'DD'", DETAIL_PAYLOAD_JS)
-        self.assertIn("row.querySelector(':scope > th')", DETAIL_PAYLOAD_JS)
         self.assertNotIn("if (value) addPair(node.innerText, value.innerText)", DETAIL_PAYLOAD_JS)
+
+    def test_parses_divar_real_estate_attribute_pairs_from_observed_dom(self):
+        payload = {
+            "url": "https://divar.ir/v/slug/waBM91jK",
+            "title": "فروش واحد حکیم ثنایی",
+            "attributes": [
+                {"label": "متراژ", "value": "۹۱"},
+                {"label": "ساخت", "value": "۱۳۹۳"},
+                {"label": "اتاق", "value": "۲"},
+            ],
+        }
+        record = parse_detail_payload(payload)
+        self.assertEqual(record["attributes"], [
+            {"label": "متراژ", "value": "۹۱"},
+            {"label": "ساخت", "value": "۱۳۹۳"},
+            {"label": "اتاق", "value": "۲"},
+        ])
 
     def test_prefers_real_estate_schema_over_generic_website_schema(self):
         payload = {
