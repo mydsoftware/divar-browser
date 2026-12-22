@@ -165,8 +165,8 @@ class FilterWorkerIntegrationTests(unittest.TestCase):
             worker.page = LinksOnlyPage()
             worker.collect(2)
             self.assertEqual(worker.ads, [
-                "https://divar.ir/fallback-one",
-                "https://divar.ir/fallback-two",
+                "https://divar.ir/v/fallback-one",
+                "https://divar.ir/v/fallback-two",
             ])
 
     def test_filter_scan_stops_after_three_no_growth_rounds_even_before_bottom(self):
