@@ -50,6 +50,7 @@ class App(tk.Tk):
         self._rendered_subcategory_id = None
         self._active_run_id = None
         self._active_run_db_path = None
+        self._collection_pending = False
         self.build()
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.after(150, self.poll)
@@ -508,6 +509,13 @@ class App(tk.Tk):
     def run_saved_filter(self, filter_data):
         if not self._worker_ready():
             return False
+        if self._collection_pending or self._active_run_id or getattr(self.worker, "collecting", False):
+            messagebox.showwarning(
+                "عملیات فعال است",
+                "تا پایان جمع‌آوری یا اجرای فیلتر فعلی، فیلتر دیگری اجرا نمی‌شود.",
+                parent=self,
+            )
+            return False
         try:
             spec = normalize_filter_spec(filter_data)
             self._save_profile_config()
@@ -531,6 +539,7 @@ class App(tk.Tk):
             return False
         self._active_run_id = run_id
         self._active_run_db_path = self.config_data["_db_path"]
+        self._collection_pending = True
         self.ads = []
         self.listbox.delete(0, tk.END)
         self.controller.command("run_filter", spec)
@@ -605,6 +614,10 @@ class App(tk.Tk):
 
             self.config_data["max_ads_per_run"] = ad_limit
             self._save_profile_config()
+            if self._collection_pending or getattr(self.worker, "collecting", False):
+                messagebox.showwarning("عملیات فعال است", "جمع‌آوری دیگری در حال اجراست.", parent=dialog)
+                return
+            self._collection_pending = True
             self.controller.command("collect", ad_limit)
             self.status.set(f"در حال استخراج حداکثر {ad_limit} آگهی...")
             dialog.destroy()
@@ -622,6 +635,8 @@ class App(tk.Tk):
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
 
     def stop(self):
+        if self._active_run_id:
+            self._finish_active_run("stopped", len(self.ads), "user")
         self.controller.stop()
         self.worker = self.controller.worker
         self.thread = self.controller.thread
@@ -642,6 +657,7 @@ class App(tk.Tk):
                     self.status.set(f"گزارش ساختار صفحه ذخیره شد: {value}")
                     messagebox.showinfo("گزارش آماده شد", f"گزارش ساختار صفحه ذخیره شد:\n{value}")
                 elif kind == "collection_complete":
+                    self._collection_pending = False
                     self._finish_active_run("completed", value)
                     if value < 1:
                         self.status.set("هیچ آگهی‌ای استخراج نشد؛ فایل رضایت ساخته نشد.")
@@ -672,11 +688,13 @@ class App(tk.Tk):
                         else:
                             self.status.set("تأیید نشد؛ فایل رضایت ساخته نشد و ارسال مجاز نیست.")
                 elif kind == "collection_stopped":
+                    self._collection_pending = False
                     status = "rate_limited" if value == "http_429" else "stopped"
                     self._finish_active_run(status, len(self.ads), value)
                 elif kind == "finished":
                     self.status.set(value)
                 elif kind == "error":
+                    self._collection_pending = False
                     self._finish_active_run("failed", len(self.ads), value)
                     self.status.set(value)
                     messagebox.showerror("خطا", value)
