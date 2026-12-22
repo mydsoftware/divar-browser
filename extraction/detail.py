@@ -21,13 +21,17 @@ DETAIL_PAYLOAD_JS = r"""() => {
     label = clean(label, 100); value = clean(value, 500);
     if (label && value && !pairs.some((x) => x.label === label && x.value === value)) pairs.push({label, value});
   };
+  // Pair only semantically matching definition-list nodes. Adjacent dt nodes
+  // are often separate labels in Divar's layout and must never become values.
   for (const node of document.querySelectorAll('dt')) {
     const value = node.nextElementSibling;
-    if (value) addPair(node.innerText, value.innerText);
+    if (value && value.tagName === 'DD') addPair(node.innerText, value.innerText);
   }
+  // Table rows are accepted only when the first cell is an explicit header.
   for (const row of document.querySelectorAll('tr')) {
-    const cells = row.querySelectorAll('th,td');
-    if (cells.length >= 2) addPair(cells[0].innerText, cells[1].innerText);
+    const header = row.querySelector(':scope > th');
+    const value = row.querySelector(':scope > td');
+    if (header && value) addPair(header.innerText, value.innerText);
   }
   const images = Array.from(document.images).map((img) => img.currentSrc || img.src || '')
     .filter((src) => src.startsWith('https://') || src.startsWith('http://'));
@@ -35,7 +39,7 @@ DETAIL_PAYLOAD_JS = r"""() => {
   if (ogImage) images.unshift(ogImage);
   return {
     url: location.href,
-    title: meta('meta[property="og:title"]') || meta('meta[name="twitter:title"]') || clean(document.querySelector('h1')?.innerText) || clean(document.title, 500),
+    title: clean(document.querySelector('h1')?.innerText) || meta('meta[property="og:title"]') || meta('meta[name="twitter:title"]') || clean(document.title, 500),
     description: meta('meta[property="og:description"]') || meta('meta[name="description"]') || '',
     canonical: document.querySelector('link[rel="canonical"]')?.href || '',
     price: meta('meta[property="product:price:amount"]') || meta('meta[property="og:price:amount"]'),
