@@ -9,6 +9,7 @@ from tkinter import messagebox, simpledialog, ttk
 from core.controller import ApplicationController
 from core.ads import parse_collection_limit, responsive_column_count
 from core.settings import DEFAULT_CONFIG
+from categories import list_categories, list_subcategories, get_fields, normalize_filter_values
 from messaging.consent import create_authorized_from_extracted
 from profiles import ProfileStore
 
@@ -37,6 +38,14 @@ class App(tk.Tk):
         self.config_data = self.profile_store.load_config(self.active_profile_id)
         self._profile_display_to_id = {}
         self.profile_var = tk.StringVar(value="")
+        self.category_var = tk.StringVar(value="")
+        self.subcategory_var = tk.StringVar(value="")
+        self._category_display_to_id = {}
+        self._subcategory_display_to_id = {}
+        self._category_field_vars = {}
+        self._category_field_option_maps = {}
+        self._rendered_category_id = None
+        self._rendered_subcategory_id = None
         self.build()
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.after(150, self.poll)
@@ -64,7 +73,7 @@ class App(tk.Tk):
 
         root.columnconfigure(0, weight=1)
         root.columnconfigure(1, weight=1)
-        root.rowconfigure(7, weight=1)
+        root.rowconfigure(8, weight=1)
 
         ttk.Label(root, text="لینک گروه دیوار").grid(
             row=0, column=0, columnspan=2, sticky="w"
@@ -74,16 +83,41 @@ class App(tk.Tk):
             row=1, column=0, columnspan=2, sticky="ew", pady=(3, 7)
         )
 
+        category_frame = ttk.LabelFrame(root, text="دسته‌بندی و ویژگی‌های اختصاصی", padding=8)
+        category_frame.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(0, 7))
+        category_frame.columnconfigure(0, weight=1)
+        category_frame.columnconfigure(1, weight=1)
+        category_top = ttk.Frame(category_frame)
+        category_top.grid(row=0, column=0, columnspan=2, sticky="ew")
+        category_top.columnconfigure(0, weight=1)
+        category_top.columnconfigure(1, weight=1)
+        ttk.Label(category_top, text="دسته").grid(row=0, column=1, sticky="e", padx=4)
+        self.category_combo = ttk.Combobox(category_top, textvariable=self.category_var, state="readonly")
+        self.category_combo.grid(row=1, column=1, sticky="ew", padx=4)
+        self.category_combo.bind("<<ComboboxSelected>>", self.on_category_selected)
+        ttk.Label(category_top, text="زیردسته").grid(row=0, column=0, sticky="e", padx=4)
+        self.subcategory_combo = ttk.Combobox(category_top, textvariable=self.subcategory_var, state="readonly")
+        self.subcategory_combo.grid(row=1, column=0, sticky="ew", padx=4)
+        self.subcategory_combo.bind("<<ComboboxSelected>>", self.on_subcategory_selected)
+        self.category_fields_frame = ttk.Frame(category_frame)
+        self.category_fields_frame.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(7, 0))
+        ttk.Label(
+            category_frame,
+            text="این ویژگی‌ها در تنظیمات همین پروفایل ذخیره می‌شوند؛ اتصال آن‌ها به فیلتر جست‌وجوی دیوار در فاز بعد انجام می‌شود.",
+            wraplength=850, justify="right",
+        ).grid(row=2, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+        self.refresh_category_controls()
+
         ttk.Label(root, text="متن پیام").grid(
-            row=2, column=0, columnspan=2, sticky="w"
+            row=3, column=0, columnspan=2, sticky="w"
         )
         self.message = tk.StringVar(value=self.config_data.get("message", "سلام"))
         ttk.Entry(root, textvariable=self.message).grid(
-            row=3, column=0, columnspan=2, sticky="ew", pady=(3, 7)
+            row=4, column=0, columnspan=2, sticky="ew", pady=(3, 7)
         )
 
         action_bar = ttk.Frame(root)
-        action_bar.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(0, 5))
+        action_bar.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(0, 5))
         action_buttons = [
             ("۱. اجرای Chrome", self.start),
             ("۲. جمع‌آوری آگهی‌ها", self.open_collect_dialog),
@@ -112,7 +146,7 @@ class App(tk.Tk):
         action_bar.bind("<Configure>", arrange_actions)
 
         send_bar = ttk.Frame(root)
-        send_bar.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(0, 5))
+        send_bar.grid(row=6, column=0, columnspan=2, sticky="ew", pady=(0, 5))
         send_widgets = [
             ttk.Button(send_bar, text="ارسال پیام تکی", command=self.send_selected),
             ttk.Button(send_bar, text="ارسال پیام گروهی", command=self.send_group),
@@ -136,10 +170,10 @@ class App(tk.Tk):
         ttk.Label(
             root,
             text="آگهی‌های پیدا شده (برای ارسال تکی، یک آگهی را انتخاب کنید)",
-        ).grid(row=6, column=0, columnspan=2, sticky="w")
+        ).grid(row=7, column=0, columnspan=2, sticky="w")
 
         list_frame = ttk.Frame(root)
-        list_frame.grid(row=7, column=0, columnspan=2, sticky="nsew", pady=3)
+        list_frame.grid(row=8, column=0, columnspan=2, sticky="nsew", pady=3)
         list_frame.columnconfigure(0, weight=1)
         list_frame.rowconfigure(0, weight=1)
 
@@ -160,7 +194,7 @@ class App(tk.Tk):
             padding=6, anchor="w", justify="right",
         )
         status_label.grid(
-            row=8, column=0, columnspan=2, sticky="ew", pady=(3, 5)
+            row=9, column=0, columnspan=2, sticky="ew", pady=(3, 5)
         )
         status_label.bind(
             "<Configure>",
@@ -179,7 +213,7 @@ class App(tk.Tk):
             anchor="e",
         )
         note_label.grid(
-            row=9, column=0, columnspan=2, sticky="ew", pady=(2, 0)
+            row=10, column=0, columnspan=2, sticky="ew", pady=(2, 0)
         )
         note_label.bind(
             "<Configure>",
@@ -204,10 +238,93 @@ class App(tk.Tk):
         active = self.profile_store.get_profile(self.active_profile_id)
         self.profile_var.set(self._profile_label(active))
 
+    def _capture_category_fields(self):
+        category_id = self._rendered_category_id or self.config_data.get("category_id", "real_estate")
+        subcategory_id = self._rendered_subcategory_id or self.config_data.get("subcategory_id", "residential_sale")
+        values = {}
+        for field_id, variable in self._category_field_vars.items():
+            value = variable.get().strip()
+            value = self._category_field_option_maps.get(field_id, {}).get(value, value)
+            if value:
+                values[field_id] = value
+        filter_sets = dict(self.config_data.get("category_filter_sets", {}))
+        filter_sets[category_id] = values
+        self.config_data["category_id"] = category_id
+        self.config_data["subcategory_id"] = subcategory_id
+        self.config_data["category_filter_sets"] = filter_sets
+
     def _save_profile_config(self):
         self.config_data["group_url"] = self.group.get().strip()
         self.config_data["message"] = self.message.get()
+        self._capture_category_fields()
         self.profile_store.save_config(self.active_profile_id, self.config_data)
+
+    def refresh_category_controls(self):
+        categories = list_categories()
+        self._category_display_to_id = {label: key for key, label in categories}
+        self.category_combo.configure(values=[label for _key, label in categories])
+        category_id = self.config_data.get("category_id", "real_estate")
+        if category_id not in {key for key, _label in categories}:
+            category_id = "real_estate"
+        self.category_var.set(next(label for key, label in categories if key == category_id))
+        self._refresh_subcategory_controls(category_id)
+
+    def _refresh_subcategory_controls(self, category_id):
+        subcategories = list_subcategories(category_id)
+        self._subcategory_display_to_id = {label: key for key, label in subcategories}
+        self.subcategory_combo.configure(values=[label for _key, label in subcategories])
+        selected = self.config_data.get("subcategory_id")
+        if selected not in {key for key, _label in subcategories}:
+            selected = subcategories[0][0]
+        self.subcategory_var.set(next(label for key, label in subcategories if key == selected))
+        self.config_data["category_id"] = category_id
+        self.config_data["subcategory_id"] = selected
+        self._rendered_category_id = category_id
+        self._rendered_subcategory_id = selected
+        self.render_category_fields(category_id)
+
+    def on_category_selected(self, _event=None):
+        self._capture_category_fields()
+        category_id = self._category_display_to_id.get(self.category_var.get())
+        if not category_id:
+            return
+        self.config_data["category_id"] = category_id
+        self.config_data["subcategory_id"] = ""
+        self._refresh_subcategory_controls(category_id)
+
+    def on_subcategory_selected(self, _event=None):
+        subcategory_id = self._subcategory_display_to_id.get(self.subcategory_var.get())
+        if subcategory_id:
+            self._rendered_subcategory_id = subcategory_id
+            self.config_data["subcategory_id"] = subcategory_id
+
+    def render_category_fields(self, category_id):
+        for child in self.category_fields_frame.winfo_children():
+            child.destroy()
+        self._category_field_vars = {}
+        self._category_field_option_maps = {}
+        saved = self.config_data.get("category_filter_sets", {}).get(category_id, {})
+        for index, field in enumerate(get_fields(category_id)):
+            row, column = divmod(index, 2)
+            cell = ttk.Frame(self.category_fields_frame)
+            cell.grid(row=row, column=column, sticky="ew", padx=4, pady=3)
+            cell.columnconfigure(0, weight=1)
+            ttk.Label(cell, text=field["label"]).grid(row=0, column=0, sticky="e")
+            field_id = field["id"]
+            variable = tk.StringVar(value=str(saved.get(field_id, "")))
+            self._category_field_vars[field_id] = variable
+            if field["type"] == "select":
+                options = field["options"]
+                self._category_field_option_maps[field_id] = {label: key for key, label in options.items()}
+                variable.set(options.get(variable.get(), ""))
+                widget = ttk.Combobox(
+                    cell, textvariable=variable, state="readonly", values=list(options.values())
+                )
+            else:
+                widget = ttk.Entry(cell, textvariable=variable, justify="right")
+            widget.grid(row=1, column=0, sticky="ew")
+        for column in range(2):
+            self.category_fields_frame.columnconfigure(column, weight=1)
 
     def on_profile_selected(self, _event=None):
         selected_id = self._profile_display_to_id.get(self.profile_var.get())
@@ -227,6 +344,7 @@ class App(tk.Tk):
         self.config_data = self.profile_store.load_config(selected_id)
         self.group.set(self.config_data["group_url"])
         self.message.set(self.config_data.get("message", "سلام"))
+        self.refresh_category_controls()
         self.ads = []
         self.listbox.delete(0, tk.END)
         self.worker = None
@@ -242,12 +360,14 @@ class App(tk.Tk):
         if name is None:
             return
         try:
+            self._save_profile_config()
             profile = self.profile_store.create(name)
             self.profile_store.set_active(profile["id"])
             self.active_profile_id = profile["id"]
             self.config_data = self.profile_store.load_config(profile["id"])
             self.group.set(self.config_data["group_url"])
             self.message.set(self.config_data.get("message", "سلام"))
+            self.refresh_category_controls()
             self.ads = []
             self.listbox.delete(0, tk.END)
             self.refresh_profile_choices()
@@ -297,6 +417,7 @@ class App(tk.Tk):
             self.config_data = self.profile_store.load_config("default")
             self.group.set(self.config_data["group_url"])
             self.message.set(self.config_data.get("message", "سلام"))
+            self.refresh_category_controls()
             self.ads = []
             self.listbox.delete(0, tk.END)
             self.refresh_profile_choices()
@@ -307,6 +428,17 @@ class App(tk.Tk):
     def start(self):
         if self.thread and self.thread.is_alive():
             self.status.set("Chrome از قبل اجرا شده است.")
+            return
+        self._capture_category_fields()
+        try:
+            normalize_filter_values(
+                self.config_data.get("category_id", "real_estate"),
+                self.config_data.get("category_filter_sets", {}).get(
+                    self.config_data.get("category_id", "real_estate"), {}
+                ),
+            )
+        except ValueError as exc:
+            messagebox.showerror("ویژگی نامعتبر", str(exc), parent=self)
             return
         self._save_profile_config()
         self.worker = self.controller.start(dict(self.config_data))
@@ -336,7 +468,7 @@ class App(tk.Tk):
             messagebox.showerror("خطا", "آگهی انتخاب‌شده معتبر نیست؛ دوباره استخراج کنید.")
             return
         self.config_data["message"] = self.message.get()
-        self.profile_store.save_config(self.active_profile_id, self.config_data)
+        self._save_profile_config()
         self.worker.config["message"] = self.config_data["message"]
         self.controller.command("process_one", self.ads[index])
         self.status.set("ارسال تکی در صف پردازش قرار گرفت...")
@@ -356,7 +488,7 @@ class App(tk.Tk):
         ):
             return
         self.config_data["message"] = self.message.get()
-        self.profile_store.save_config(self.active_profile_id, self.config_data)
+        self._save_profile_config()
         self.worker.config["message"] = self.config_data["message"]
         self.controller.command("process")
         self.status.set("ارسال گروهی در صف پردازش قرار گرفت...")
@@ -415,7 +547,7 @@ class App(tk.Tk):
                 return
 
             self.config_data["max_ads_per_run"] = ad_limit
-            self.profile_store.save_config(self.active_profile_id, self.config_data)
+            self._save_profile_config()
             self.controller.command("collect", ad_limit)
             self.status.set(f"در حال استخراج حداکثر {ad_limit} آگهی...")
             dialog.destroy()

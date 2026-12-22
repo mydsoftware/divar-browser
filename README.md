@@ -84,10 +84,14 @@
 - وضعیت `send_clicked` فقط نشان‌دهنده کلیک روی ارسال است، نه تحویل قطعی.
 - از وارد کردن شناسه افرادی که رضایت نداده‌اند خودداری کنید و قوانین دیوار را رعایت کنید.
 
+## دسته‌بندی و فیلدهای اختصاصی
+
+رجیستری `categories/` شامل دسته‌های املاک، خودرو، موبایل و تبلت، استخدام و کاریابی و کالا است. انتخاب دسته در رابط، فیلدهای اختصاصی و زیردسته‌های همان گروه را نمایش می‌دهد. مقادیر فیلدها در تنظیمات پروفایل فعال و به تفکیک شناسه دسته نگهداری می‌شوند؛ بنابراین تعویض دسته یا پروفایل باعث مخلوط شدن مقادیر نمی‌شود. در این مرحله این فیلدها metadata محلی هستند و به‌صورت حدسی به URL دیوار اضافه نمی‌شوند؛ اتصال فیلترها به جست‌وجو در فاز بعد انجام می‌شود.
+
 ## اجرای تست‌های واحد
 پس از نصب وابستگی‌ها:
 ```bash
-python -m compileall -q main.py profiles.py core messaging database browser ui tests
+python -m compileall -q main.py profiles.py categories core messaging database browser ui tests
 python -m unittest discover -s tests -v
 ```
 
@@ -102,6 +106,7 @@ python -m unittest discover -s tests -v
 - `browser/`: اسکریپت‌های DOM و چرخه‌عمر Browser Worker
 - `database/`: Repository تاریخچه SQLite
 - `messaging/`: رضایت، allowlist و قراردادهای انتخابگر چت
+- `categories/`: رجیستری توسعه‌پذیر دسته‌ها، زیردسته‌ها و schema فیلدها
 - `ui/`: رابط Tkinter
 - `profiles.py`: مدیریت پروفایل‌ها (در مرحله بعد به بسته profiles منتقل می‌شود)
 
