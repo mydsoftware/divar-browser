@@ -349,6 +349,8 @@ class CollectionSafetyTests(unittest.TestCase):
              patch.object(worker_module, "write_config"):
             worker.collect(20)
 
+        errors = [value for kind, value in list(events.queue) if kind == "error"]
+        self.assertFalse(errors, f"worker emitted an error: {errors}")
         self.assertEqual(len(worker.ads), 9)
         emitted = []
         while not events.empty():
@@ -406,6 +408,8 @@ class CollectionSafetyTests(unittest.TestCase):
              patch.object(worker_module, "write_config"):
             worker.collect(50)
 
+        errors = [value for kind, value in list(worker.events.queue) if kind == "error"]
+        self.assertFalse(errors, f"worker emitted an error: {errors}")
         self.assertEqual(len(worker.ads), 50)
         self.assertEqual(len(set(worker.ads)), 50)
         self.assertEqual(worker.ads[0], "https://divar.ir/v/ad-0")
