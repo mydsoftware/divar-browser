@@ -140,6 +140,109 @@ class FilterWorkerIntegrationTests(unittest.TestCase):
             second_ads = next(value for kind, value in list(events.queue) if kind == "ads")
             self.assertEqual(second_ads, ["https://divar.ir/v/manual"])
 
+    def test_filter_scan_stops_after_two_no_growth_rounds_even_before_bottom(self):
+        from browser.dom import _LISTING_STATE_JS, _SCROLL_LISTING_JS
+
+        class FakePage:
+            def __init__(self):
+                self.scroll_calls = 0
+                self.items = [
+                    {"url": "https://divar.ir/v/rejected", "text": "فروش زمین"}
+                ]
+
+            def evaluate(self, script):
+                if script == _LISTING_STATE_JS:
+                    return {
+                        "items": list(self.items),
+                        "links": [item["url"] for item in self.items],
+                        "atBottom": False,
+                    }
+                if script == _SCROLL_LISTING_JS:
+                    self.scroll_calls += 1
+                    return {"moved": True, "atBottom": False}
+                raise AssertionError("Unexpected browser script")
+
+            def wait_for_function(self, *_args, **_kwargs):
+                return None
+
+            def wait_for_timeout(self, _milliseconds):
+                return None
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            events = queue.Queue()
+            worker = BrowserWorker(events, queue.Queue(), queue.Queue(), {
+                "_authorized_ad_ids_file": str(root / "authorized.txt"),
+                "_extracted_ids_file": str(root / "extracted.txt"),
+                "_config_path": str(root / "config.json"),
+                "max_scrolls": 100,
+                "_active_filter_spec": {
+                    "name": "فیلتر آزمایشی",
+                    "include_keywords": ["آسانسور"],
+                    "exclude_keywords": [],
+                },
+            })
+            worker.page = FakePage()
+            worker.collect(5)
+
+            self.assertEqual(worker.page.scroll_calls, 2)
+            self.assertEqual(worker.ads, [])
+            self.assertEqual(worker.config["max_scrolls"], 100)
+            self.assertIn(
+                ("collection_complete", 0),
+                [(event.kind, event.value) for event in list(events.queue)],
+            )
+
+    def test_filter_scan_has_a_hard_scroll_cap_when_new_cards_keep_appearing(self):
+        from browser.dom import _LISTING_STATE_JS, _SCROLL_LISTING_JS
+
+        class GrowingFakePage:
+            def __init__(self):
+                self.scroll_calls = 0
+                self.card_number = 0
+
+            def evaluate(self, script):
+                if script == _LISTING_STATE_JS:
+                    self.card_number += 1
+                    item = {
+                        "url": f"https://divar.ir/v/rejected-{self.card_number}",
+                        "text": "فروش زمین",
+                    }
+                    return {
+                        "items": [item],
+                        "links": [item["url"]],
+                        "atBottom": False,
+                    }
+                if script == _SCROLL_LISTING_JS:
+                    self.scroll_calls += 1
+                    return {"moved": True, "atBottom": False}
+                raise AssertionError("Unexpected browser script")
+
+            def wait_for_function(self, *_args, **_kwargs):
+                return None
+
+            def wait_for_timeout(self, _milliseconds):
+                return None
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            worker = BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {
+                "_authorized_ad_ids_file": str(root / "authorized.txt"),
+                "_extracted_ids_file": str(root / "extracted.txt"),
+                "_config_path": str(root / "config.json"),
+                "max_scrolls": 100,
+                "_active_filter_spec": {
+                    "name": "فیلتر آزمایشی",
+                    "include_keywords": ["آسانسور"],
+                    "exclude_keywords": [],
+                },
+            })
+            worker.page = GrowingFakePage()
+            worker.collect(50)
+
+            self.assertEqual(worker.page.scroll_calls, 12)
+            self.assertEqual(len(worker.ads), 0)
+
     def test_filter_dialog_module_imports_without_creating_a_window(self):
         self.assertTrue(callable(FilterManagerDialog))
 
