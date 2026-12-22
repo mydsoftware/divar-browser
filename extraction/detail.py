@@ -1,0 +1,146 @@
+"""Best-effort extraction of public ad details from rendered DOM and metadata."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from extraction.listing import normalize_ad_url
+
+
+DETAIL_PAYLOAD_JS = r"""() => {
+  const clean = (value, limit=12000) => String(value || '').replace(/\s+/g, ' ').trim().slice(0, limit);
+  const meta = (selector) => {
+    const node = document.querySelector(selector);
+    return node ? clean(node.content || node.getAttribute('content') || '') : '';
+  };
+  const jsonLd = [];
+  for (const node of document.querySelectorAll('script[type="application/ld+json"]')) {
+    try { jsonLd.push(JSON.parse(node.textContent || 'null')); } catch (_) {}
+  }
+  const pairs = [];
+  const addPair = (label, value) => {
+    label = clean(label, 100); value = clean(value, 500);
+    if (label && value && !pairs.some((x) => x.label === label && x.value === value)) pairs.push({label, value});
+  };
+  for (const node of document.querySelectorAll('dt')) {
+    const value = node.nextElementSibling;
+    if (value) addPair(node.innerText, value.innerText);
+  }
+  for (const row of document.querySelectorAll('tr')) {
+    const cells = row.querySelectorAll('th,td');
+    if (cells.length >= 2) addPair(cells[0].innerText, cells[1].innerText);
+  }
+  const images = Array.from(document.images).map((img) => img.currentSrc || img.src || '')
+    .filter((src) => src.startsWith('https://') || src.startsWith('http://'));
+  const ogImage = meta('meta[property="og:image"]');
+  if (ogImage) images.unshift(ogImage);
+  return {
+    url: location.href,
+    title: meta('meta[property="og:title"]') || meta('meta[name="twitter:title"]') || clean(document.querySelector('h1')?.innerText) || clean(document.title, 500),
+    description: meta('meta[property="og:description"]') || meta('meta[name="description"]') || '',
+    canonical: document.querySelector('link[rel="canonical"]')?.href || '',
+    price: meta('meta[property="product:price:amount"]') || meta('meta[property="og:price:amount"]'),
+    currency: meta('meta[property="product:price:currency"]') || meta('meta[property="og:price:currency"]'),
+    jsonLd,
+    attributes: pairs,
+    imageUrls: Array.from(new Set(images)).slice(0, 40)
+  };
+}"""
+
+
+def _walk_jsonld(value):
+    if isinstance(value, dict):
+        yield value
+        for key in ("@graph", "mainEntity", "mainEntityOfPage", "item", "offers", "address", "location"):
+            nested = value.get(key)
+            if isinstance(nested, (dict, list)):
+                yield from _walk_jsonld(nested)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _walk_jsonld(item)
+
+
+def _first(*values):
+    for value in values:
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return str(value)
+    return ""
+
+
+def parse_detail_payload(payload, expected_url=None):
+    """Convert a browser snapshot into a stable, privacy-conscious ad record."""
+    if not isinstance(payload, dict):
+        raise ValueError("ساختار داده صفحه آگهی معتبر نیست.")
+    url = normalize_ad_url(payload.get("canonical") or payload.get("url"))
+    expected = normalize_ad_url(expected_url) if expected_url else ""
+    if not url or (expected and url.rsplit("/", 1)[-1] != expected.rsplit("/", 1)[-1]):
+        raise ValueError("نشانی صفحه جزئیات با آگهی درخواستی تطابق ندارد.")
+
+    objects = []
+    for node in payload.get("jsonLd") or []:
+        objects.extend(_walk_jsonld(node))
+    schema = next(
+        (node for node in objects if any(key in node for key in ("name", "headline", "offers", "description"))),
+        {},
+    )
+    offers = schema.get("offers", {})
+    if isinstance(offers, list):
+        offers = offers[0] if offers else {}
+    if not isinstance(offers, dict):
+        offers = {}
+    address = schema.get("address", {})
+    if isinstance(address, dict):
+        location = ", ".join(
+            str(address.get(key, "")).strip()
+            for key in ("addressLocality", "addressRegion", "streetAddress")
+            if address.get(key)
+        )
+    else:
+        location = str(address or "")
+
+    images = []
+    for node in objects:
+        value = node.get("image")
+        if isinstance(value, str):
+            images.append(value)
+        elif isinstance(value, list):
+            images.extend(v for v in value if isinstance(v, str))
+    images.extend(v for v in payload.get("imageUrls", []) if isinstance(v, str))
+    image_urls = list(dict.fromkeys(
+        value for value in images if value.startswith(("https://", "http://"))
+    ))[:40]
+
+    attrs = payload.get("attributes") if isinstance(payload.get("attributes"), list) else []
+    attributes = []
+    for item in attrs:
+        if isinstance(item, dict) and item.get("label") and item.get("value"):
+            attributes.append({
+                "label": str(item["label"])[:100],
+                "value": str(item["value"])[:500],
+            })
+
+    return {
+        "ad_id": url.rsplit("/", 1)[-1],
+        "url": url,
+        "title": _first(payload.get("title"), schema.get("name"), schema.get("headline")),
+        "description": _first(payload.get("description"), schema.get("description")),
+        "price": _first(payload.get("price"), offers.get("price"), offers.get("lowPrice")),
+        "currency": _first(payload.get("currency"), offers.get("priceCurrency")),
+        "location": _first(location, payload.get("location")),
+        "attributes": attributes,
+        "image_urls": image_urls,
+        "schema_types": sorted({
+            str(node.get("@type")) for node in objects if node.get("@type")
+        }),
+        "extracted_at": datetime.now(timezone.utc).isoformat(),
+        "warnings": [
+            "فیلدهای خالی در DOM یا متادیتای قابل دسترس صفحه پیدا نشدند؛ مقدار حدس زده نشده است."
+        ],
+    }
+
+
+def extract_detail_payload(page, expected_url):
+    """Read current page metadata after navigation; caller owns navigation and safety."""
+    raw = page.evaluate(DETAIL_PAYLOAD_JS)
+    return parse_detail_payload(raw, expected_url=expected_url)

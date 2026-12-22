@@ -51,6 +51,7 @@ class App(tk.Tk):
         self._active_run_id = None
         self._active_run_db_path = None
         self._collection_pending = False
+        self._details_pending = False
         self.build()
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.after(150, self.poll)
@@ -711,6 +712,7 @@ class App(tk.Tk):
                     self.status.set(value)
                 elif kind == "error":
                     self._collection_pending = False
+                    self._details_pending = False
                     self._finish_active_run("failed", len(self.ads), value)
                     self.status.set(value)
                     messagebox.showerror("خطا", value)

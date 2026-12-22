@@ -8,7 +8,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from core.events import AppEvent
 from core.ads import (
@@ -32,6 +32,7 @@ from messaging.selectors import (
     MESSAGE_COMPOSER_SELECTOR,
     SEND_BUTTON_NAME,
 )
+from browser.manager import BrowserManager
 from browser.dom import (
     _LISTING_STATE_JS,
     _SCROLL_LISTING_JS,
@@ -71,11 +72,11 @@ class BrowserWorker:
                 or ROOT / self.config.get("profile_dir", "chrome_profile")
             )
             profile.mkdir(parents=True, exist_ok=True)
-            with sync_playwright() as p:
-                context = p.chromium.launch_persistent_context(
-                    user_data_dir=str(profile), channel="chrome", headless=False,
-                    viewport={"width": 1365, "height": 900}, args=["--start-maximized"])
-                self.page = context.pages[0] if context.pages else context.new_page()
+            with BrowserManager(
+                str(profile), channel="chrome", headless=False,
+                viewport={"width": 1365, "height": 900}, args=["--start-maximized"]
+            ) as browser:
+                self.page = browser.page
                 self.page.on("response", self._on_response)
                 self.page.goto(self.config["group_url"], wait_until="domcontentloaded", timeout=60000)
                 self.emit("status", "Chrome باز شد. در صورت نیاز وارد دیوار شوید؛ سپس جمع‌آوری آگهی‌ها را بزنید.")
@@ -130,7 +131,6 @@ class BrowserWorker:
                                 self.processing = False
                     elif cmd[0] == "stop":
                         self.stop_event.set()
-                context.close()
         except Exception as exc:
             self.emit("error", str(exc))
         finally:
