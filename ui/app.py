@@ -634,9 +634,17 @@ class App(tk.Tk):
         entry.bind("<Return>", lambda _event: begin_collection())
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
 
+    def _extracted_result_count(self):
+        path = self.config_data.get("_extracted_ids_file")
+        try:
+            return len([
+                line for line in Path(path).read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]) if path else len(self.ads)
+        except (OSError, UnicodeError):
+            return len(self.ads)
+
     def stop(self):
-        if self._active_run_id:
-            self._finish_active_run("stopped", len(self.ads), "user")
         self.controller.stop()
         self.worker = self.controller.worker
         self.thread = self.controller.thread
@@ -649,6 +657,9 @@ class App(tk.Tk):
                 if kind in ("status", "progress"):
                     if kind == "status" and value == "برنامه متوقف شد.":
                         self._collection_pending = False
+                        self._finish_active_run(
+                            "stopped", self._extracted_result_count(), "worker_stopped"
+                        )
                     self.status.set(value)
                 elif kind == "ads":
                     self.ads = value
@@ -708,9 +719,13 @@ class App(tk.Tk):
         if self.thread and self.thread.is_alive():
             if not messagebox.askyesno("خروج", "عملیات متوقف و برنامه بسته شود؟"):
                 return
-            self._finish_active_run("stopped", len(self.ads), "application_closed")
+            self._finish_active_run(
+                "stopped", self._extracted_result_count(), "application_closed"
+            )
             self.stop()
             self.after(1000, self.destroy)
         else:
-            self._finish_active_run("stopped", len(self.ads), "application_closed")
+            self._finish_active_run(
+                "stopped", self._extracted_result_count(), "application_closed"
+            )
             self.destroy()
