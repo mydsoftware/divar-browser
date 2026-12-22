@@ -193,8 +193,11 @@ def parse_detail_payload(payload, expected_url=None):
     attributes = []
     for item in attrs:
         if isinstance(item, dict) and item.get("label") and item.get("value"):
+            label = str(item["label"]).strip()
+            if label.endswith(("؟", "?")) or "تصویرها برای همین ملک است" in label:
+                continue
             attribute = {
-                "label": str(item["label"])[:100],
+                "label": label[:100],
                 "value": str(item["value"])[:500],
             }
             if item.get("icon"):
