@@ -4,6 +4,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+APP_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_CONFIG_PATH = APP_ROOT / "config.json"
+
 DEFAULT_CONFIG = {
     "group_url": "https://divar.ir/s/dezful/buy-residential",
     "message": "سلام",
@@ -15,7 +18,7 @@ DEFAULT_CONFIG = {
 
 def read_config(path=None):
     """Load user settings while filling any missing keys with safe defaults."""
-    config_path = Path(path) if path is not None else CONFIG
+    config_path = Path(path) if path is not None else DEFAULT_CONFIG_PATH
     if not config_path.exists():
         return DEFAULT_CONFIG.copy()
     saved = json.loads(config_path.read_text(encoding="utf-8"))
