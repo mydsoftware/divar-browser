@@ -1,3 +1,4 @@
+import queue
 import tempfile
 import unittest
 from pathlib import Path
@@ -5,6 +6,8 @@ from pathlib import Path
 from filters.engine import collect_matching_ad_items, matches_keywords
 from filters.repository import FilterRepository
 from filters.spec import normalize_filter_spec, validate_search_url
+from browser.worker import BrowserWorker
+from filters.ui import FilterManagerDialog
 
 
 def sample_filter(name="فروش آپارتمان", **overrides):
@@ -97,6 +100,48 @@ class KeywordFilterTests(unittest.TestCase):
         )
         self.assertEqual(len(accepted), 2)
         self.assertEqual(observed, 2)
+
+
+class FilterWorkerIntegrationTests(unittest.TestCase):
+    def test_worker_applies_saved_keywords_once_and_keeps_manual_collection_unfiltered(self):
+        class FakePage:
+            def __init__(self):
+                self.items = [
+                    {"url": "https://divar.ir/v/rejected", "text": "آپارتمان قولنامه‌ای"},
+                    {"url": "https://divar.ir/v/accepted", "text": "آپارتمان دارای آسانسور"},
+                ]
+
+            def evaluate(self, _script):
+                return {"items": list(self.items), "links": [item["url"] for item in self.items], "atBottom": False}
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            events = queue.Queue()
+            worker = BrowserWorker(events, queue.Queue(), queue.Queue(), {
+                "_authorized_ad_ids_file": str(root / "authorized.txt"),
+                "_extracted_ids_file": str(root / "extracted.txt"),
+                "_config_path": str(root / "config.json"),
+                "max_scrolls": 5,
+                "_active_filter_spec": {
+                    "include_keywords": ["آسانسور"],
+                    "exclude_keywords": ["قولنامه"],
+                },
+            })
+            worker.page = FakePage()
+            worker.collect(1)
+            first_ads = next(value for kind, value in list(events.queue) if kind == "ads")
+            self.assertEqual(first_ads, ["https://divar.ir/v/accepted"])
+            self.assertNotIn("_active_filter_spec", worker.config)
+            self.assertFalse(worker.collecting)
+
+            events.queue.clear()
+            worker.page.items = [{"url": "https://divar.ir/v/manual", "text": "بدون واژه فیلتر"}]
+            worker.collect(1)
+            second_ads = next(value for kind, value in list(events.queue) if kind == "ads")
+            self.assertEqual(second_ads, ["https://divar.ir/v/manual"])
+
+    def test_filter_dialog_module_imports_without_creating_a_window(self):
+        self.assertTrue(callable(FilterManagerDialog))
 
 
 class FilterRepositoryTests(unittest.TestCase):
