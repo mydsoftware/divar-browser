@@ -1,12 +1,11 @@
+"""Compatibility entry point for the modular Divar Browser application.
+
+New code should import from core, browser, database, messaging, profiles, or ui.
+The small facades below preserve imports used by older tests and integrations.
+"""
 from __future__ import annotations
 
-import json
-import queue
-import re
-import threading
-import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox, simpledialog, ttk
 
 from profiles import ProfileStore
 from core.settings import (
@@ -32,17 +31,21 @@ from messaging.consent import (
     save_extracted_ad_ids as _save_extracted_ad_ids,
 )
 from database.history import HistoryRepository
+from browser.worker import BrowserWorker, PlaywrightTimeoutError
+from browser.dom import _LISTING_STATE_JS, _SCROLL_LISTING_JS, _WAIT_FOR_NEW_LINK_JS
+from messaging.selectors import (
+    CHAT_BUTTON_NAME,
+    CHAT_URL_PATTERN,
+    MESSAGE_COMPOSER_SELECTOR,
+    SEND_BUTTON_NAME,
+)
+from ui.app import App
 
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "config.json"
 DB = ROOT / "divar_assistant.db"
 AD_IDS_FILE = ROOT / "extracted_ad_ids.txt"
 AUTHORIZED_AD_IDS_FILE = ROOT / "authorized_ad_ids.txt"
-
-CHAT_BUTTON_NAME = "چت"
-CHAT_URL_PATTERN = re.compile(r"^https?://(?:www\.)?divar\.ir/chat/[^/?#]+/?$")
-MESSAGE_COMPOSER_SELECTOR = 'textarea[placeholder="متنی بنویسید"]'
-SEND_BUTTON_NAME = "ارسال پیام"
 
 
 def read_config(path=None):
@@ -92,18 +95,6 @@ class History(HistoryRepository):
 
     def __init__(self, db_path=None):
         super().__init__(db_path if db_path is not None else DB)
-
-
-from browser.worker import BrowserWorker
-from messaging.selectors import (
-    CHAT_BUTTON_NAME,
-    CHAT_URL_PATTERN,
-    MESSAGE_COMPOSER_SELECTOR,
-    SEND_BUTTON_NAME,
-)
-
-
-from ui.app import App
 
 
 if __name__ == "__main__":
