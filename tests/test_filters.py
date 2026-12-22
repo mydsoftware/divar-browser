@@ -140,6 +140,35 @@ class FilterWorkerIntegrationTests(unittest.TestCase):
             second_ads = next(value for kind, value in list(events.queue) if kind == "ads")
             self.assertEqual(second_ads, ["https://divar.ir/v/manual"])
 
+    def test_collection_falls_back_to_links_when_items_is_empty(self):
+        class LinksOnlyPage:
+            def __init__(self):
+                self.reads = 0
+
+            def evaluate(self, _script):
+                self.reads += 1
+                return {
+                    "items": [],
+                    "links": ["https://divar.ir/v/fallback-one", "https://divar.ir/v/fallback-two"],
+                    "atBottom": True,
+                }
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            events = queue.Queue()
+            worker = BrowserWorker(events, queue.Queue(), queue.Queue(), {
+                "_authorized_ad_ids_file": str(root / "authorized.txt"),
+                "_extracted_ids_file": str(root / "extracted.txt"),
+                "_config_path": str(root / "config.json"),
+                "max_scrolls": 5,
+            })
+            worker.page = LinksOnlyPage()
+            worker.collect(2)
+            self.assertEqual(worker.ads, [
+                "https://divar.ir/fallback-one",
+                "https://divar.ir/fallback-two",
+            ])
+
     def test_filter_scan_stops_after_three_no_growth_rounds_even_before_bottom(self):
         from browser.dom import _LISTING_STATE_JS, _SCROLL_LISTING_JS
 
