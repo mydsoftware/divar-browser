@@ -52,6 +52,10 @@ class FilterSpecTests(unittest.TestCase):
             normalize_filter_spec(sample_filter(
                 include_keywords=["پارکینگ"], exclude_keywords=["پارکینگ"]
             ))
+        with self.assertRaises(ValueError):
+            normalize_filter_spec(sample_filter(
+                include_keywords=["پارکينگ"], exclude_keywords=["پارکینگ"]
+            ))
 
     def test_rejects_invalid_category_fields_and_range(self):
         with self.assertRaises(ValueError):
