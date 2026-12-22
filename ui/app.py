@@ -6,7 +6,6 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, simpledialog, ttk
 
-from browser.worker import BrowserWorker
 from core.controller import ApplicationController
 from core.ads import parse_collection_limit, responsive_column_count
 from core.settings import DEFAULT_CONFIG
@@ -26,7 +25,7 @@ class App(tk.Tk):
         initial_height = min(760, max(420, screen_height - 100))
         self.geometry(f"{initial_width}x{initial_height}")
         self.minsize(460, 380)
-        self.controller = ApplicationController(BrowserWorker)
+        self.controller = ApplicationController()
         self.events = self.controller.events
         self.commands = self.controller.commands
         self.decisions = self.controller.decisions
