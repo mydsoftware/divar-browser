@@ -1,8 +1,6 @@
 """Pure local matching helpers for visible Divar listing-card text."""
 from __future__ import annotations
 
-from urllib.parse import urlparse
-
 
 def normalize_text(value):
     text = str(value or "").casefold()
