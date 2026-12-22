@@ -40,12 +40,42 @@ DETAIL_PAYLOAD_JS = r"""() => {
       addPair(labels[index], values[index]);
     }
   }
+  // Divar's regular key/value rows contain explicit title and value nodes.
+  for (const row of document.querySelectorAll('.kt-base-row.kt-unexpandable-row')) {
+    const label = row.querySelector(':scope .kt-unexpandable-row__title');
+    const value = row.querySelector(':scope .kt-unexpandable-row__value');
+    if (label && value) addPair(label.innerText, value.innerText);
+  }
   // Retain support for conventional tables, excluding Divar's grouped rows.
   for (const row of document.querySelectorAll('tr:not(.kt-group-row__heading):not(.kt-group-row__data-row)')) {
     const header = row.querySelector(':scope > th');
     const value = row.querySelector(':scope > td');
     if (header && value) addPair(header.innerText, value.innerText);
   }
+  // Some Divar feature tables have icon-only headers; retain the icon's semantic key.
+  const features = [];
+  for (const table of document.querySelectorAll('table.kt-group-row')) {
+    const heading = table.querySelector('tr.kt-group-row__heading');
+    const data = table.querySelector('tr.kt-group-row__data-row');
+    if (!heading || !data) continue;
+    const icons = Array.from(heading.querySelectorAll(':scope > th [data-icon]'));
+    const values = Array.from(data.querySelectorAll(':scope > td'));
+    if (!icons.length) continue;
+    for (let index = 0; index < Math.min(icons.length, values.length); index++) {
+      const value = clean(values[index].innerText, 500);
+      const icon = clean(icons[index].getAttribute('data-icon'), 100);
+      if (value) features.push({label: 'امکانات', value, icon});
+    }
+  }
+  const locationNode = document.querySelector('.kt-info-row__title');
+  const locationText = locationNode ? clean(locationNode.innerText, 500) : '';
+  const locationMatch = locationText.match(/در\\s+(.+)$/);
+  const location = locationMatch ? locationMatch[1].replace(/،\\s*$/, '').trim() : '';
+  const priceRow = (label) => {
+    const row = Array.from(document.querySelectorAll('.kt-base-row.kt-unexpandable-row'))
+      .find((item) => clean(item.querySelector('.kt-unexpandable-row__title')?.innerText, 100) === label);
+    return row ? clean(row.querySelector('.kt-unexpandable-row__value')?.innerText, 200) : '';
+  };
   const images = Array.from(document.images).map((img) => img.currentSrc || img.src || '')
     .filter((src) => src.startsWith('https://') || src.startsWith('http://'));
   const ogImage = meta('meta[property="og:image"]');
@@ -55,10 +85,12 @@ DETAIL_PAYLOAD_JS = r"""() => {
     title: clean(document.querySelector('h1')?.innerText) || meta('meta[property="og:title"]') || meta('meta[name="twitter:title"]') || clean(document.title, 500),
     description: meta('meta[property="og:description"]') || meta('meta[name="description"]') || '',
     canonical: document.querySelector('link[rel="canonical"]')?.href || '',
-    price: meta('meta[property="product:price:amount"]') || meta('meta[property="og:price:amount"]'),
-    currency: meta('meta[property="product:price:currency"]') || meta('meta[property="og:price:currency"]'),
+    price: priceRow('قیمت کل') || meta('meta[property="product:price:amount"]') || meta('meta[property="og:price:amount"]'),
+    pricePerMeter: priceRow('قیمت هر متر'),
+    currency: meta('meta[property="product:price:currency"]') || meta('meta[property="og:price:currency"]') || (priceRow('قیمت کل').includes('تومان') ? 'تومان' : ''),
+    location,
     jsonLd,
-    attributes: pairs,
+    attributes: [...pairs, ...features],
     imageUrls: Array.from(new Set(images)).slice(0, 40)
   };
 }"""
