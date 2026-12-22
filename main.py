@@ -702,7 +702,7 @@ class App(tk.Tk):
         profile_bar.pack(fill="x")
         ttk.Label(profile_bar, text="پروفایل فعال").pack(side="right", padx=(0, 6))
         self.profile_combo = ttk.Combobox(
-            profile_bar, textvariable=self.profile_var, state="readonly", width=24
+            profile_bar, textvariable=self.profile_var, state="readonly", width=18
         )
         self.profile_combo.pack(side="right", padx=4)
         self.profile_combo.bind("<<ComboboxSelected>>", self.on_profile_selected)
