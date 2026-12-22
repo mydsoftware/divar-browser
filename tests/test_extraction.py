@@ -74,23 +74,44 @@ class DetailExtractionTests(unittest.TestCase):
         self.assertIn("tr.kt-group-row__data-row", DETAIL_PAYLOAD_JS)
         self.assertIn("Math.min(labels.length, values.length)", DETAIL_PAYLOAD_JS)
         self.assertIn("value.tagName === 'DD'", DETAIL_PAYLOAD_JS)
+        self.assertIn(".kt-base-row.kt-unexpandable-row", DETAIL_PAYLOAD_JS)
+        self.assertIn(".kt-unexpandable-row__title", DETAIL_PAYLOAD_JS)
+        self.assertIn(".kt-unexpandable-row__value", DETAIL_PAYLOAD_JS)
+        self.assertIn("[data-icon]", DETAIL_PAYLOAD_JS)
+        self.assertIn(".kt-info-row__title", DETAIL_PAYLOAD_JS)
         self.assertNotIn("if (value) addPair(node.innerText, value.innerText)", DETAIL_PAYLOAD_JS)
 
     def test_parses_divar_real_estate_attribute_pairs_from_observed_dom(self):
         payload = {
             "url": "https://divar.ir/v/slug/waBM91jK",
             "title": "فروش واحد حکیم ثنایی",
+            "price": "‏۱۲,۰۰۰,۰۰۰,۰۰۰ تومان",
+            "pricePerMeter": "‏۱۳۱,۸۶۸,۰۰۰ تومان",
+            "currency": "تومان",
+            "location": "دزفول، خ محتشم کاشانی",
             "attributes": [
                 {"label": "متراژ", "value": "۹۱"},
                 {"label": "ساخت", "value": "۱۳۹۳"},
                 {"label": "اتاق", "value": "۲"},
+                {"label": "طبقه", "value": "۵"},
+                {"label": "امکانات", "value": "آسانسور", "icon": "elevator"},
+                {"label": "امکانات", "value": "پارکینگ", "icon": "parking"},
+                {"label": "امکانات", "value": "انباری", "icon": "cabinet"},
             ],
         }
         record = parse_detail_payload(payload)
+        self.assertEqual(record["price"], "‏۱۲,۰۰۰,۰۰۰,۰۰۰ تومان")
+        self.assertEqual(record["price_per_meter"], "‏۱۳۱,۸۶۸,۰۰۰ تومان")
+        self.assertEqual(record["currency"], "تومان")
+        self.assertEqual(record["location"], "دزفول، خ محتشم کاشانی")
         self.assertEqual(record["attributes"], [
             {"label": "متراژ", "value": "۹۱"},
             {"label": "ساخت", "value": "۱۳۹۳"},
             {"label": "اتاق", "value": "۲"},
+            {"label": "طبقه", "value": "۵"},
+            {"label": "امکانات", "value": "آسانسور", "icon": "elevator"},
+            {"label": "امکانات", "value": "پارکینگ", "icon": "parking"},
+            {"label": "امکانات", "value": "انباری", "icon": "cabinet"},
         ])
 
     def test_prefers_real_estate_schema_over_generic_website_schema(self):
