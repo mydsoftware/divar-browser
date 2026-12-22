@@ -73,7 +73,7 @@
 
 ## فاز دو — تفکیک و ماژولار کردن هسته برنامه
 
-**وضعیت: IN_PROGRESS — سرویس‌های core، Browser Worker، Repository، رضایت، UI، Application Controller و Task Manager تفکیک شده‌اند؛ تست CI و تست عملی ویندوز باقی است.**
+**وضعیت: USER_TEST_REQUIRED — بسته‌های core، browser، database، messaging و ui تفکیک شده‌اند؛ ۶۰ تست خودکار و CI موفق، تست عملی ویندوز باقی است.**
 
 **وابستگی: فاز یک (DONE)**
 
@@ -92,18 +92,24 @@
 divar-browser/
 ├── main.py
 ├── core/
+│   ├── controller.py
+│   ├── tasks.py
+│   └── events.py
 ├── browser/
+│   ├── worker.py
+│   └── dom.py
 ├── profiles.py  # انتقال به بسته profiles در مرحله بعد
 ├── categories/
 ├── filters/
 ├── extraction/
 ├── database/
-│   └── repositories/
+│   └── history.py
 ├── analytics/
 ├── leads/
 ├── messaging/
 ├── exports/
 ├── ui/
+│   └── app.py
 └── tests/
 ```
 
@@ -271,7 +277,7 @@ divar-browser/
 |---|---|
 | فاز صفر — تثبیت نسخه | DONE — تست عملی استخراج بیش از ۹ آگهی و ارسال پیام موفق |
 | فاز یک — پروفایل‌ها | DONE — CI سبز و تست عملی تعویض پروفایل‌ها موفق |
-| فاز دو — ماژولار کردن | IN_PROGRESS — جداسازی core، browser، database، messaging و ui؛ تست CI در جریان |
+| فاز دو — ماژولار کردن | USER_TEST_REQUIRED — ماژول‌ها و Controller تکمیل؛ ۶۰ تست خودکار و CI موفق؛ تست عملی ویندوز باقی |
 | فاز سه — دسته‌بندی‌ها | برنامه‌ریزی‌شده |
 | فاز چهار — فیلترها | برنامه‌ریزی‌شده |
 | فاز پنج — استخراج | برنامه‌ریزی‌شده |
