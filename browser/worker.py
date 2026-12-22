@@ -10,6 +10,7 @@ from pathlib import Path
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 
+from core.events import AppEvent
 from core.ads import (
     collect_unique_ad_urls,
     identifier,
@@ -51,7 +52,7 @@ class BrowserWorker:
         self.rate_limited = threading.Event()
 
     def emit(self, kind, value=None):
-        self.events.put((kind, value))
+        self.events.put(AppEvent(kind, value))
 
     def run(self):
         try:
