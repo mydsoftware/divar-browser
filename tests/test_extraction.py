@@ -18,15 +18,16 @@ class ListingExtractionTests(unittest.TestCase):
             "https://divar.ir/s/dezful",
         ]
         result = normalize_listing_items(items)
-        self.assertEqual([item["id"] for item in result], ["one", "two"])
+        self.assertEqual([item["id"] for item in result], ["one", "two", "waqcaTVp"])
         self.assertEqual(result[0]["url"], "https://divar.ir/v/one")
         self.assertEqual(result[0]["text"], "آپارتمان دوخوابه")
+        self.assertEqual(result[2]["url"], "https://divar.ir/v/فروش-مسکن-زیبا/waqcaTVp")
 
     def test_rejects_credentials_nonstandard_ports_and_invalid_paths(self):
         for url in (
             "https://user:pass@divar.ir/v/a",
             "https://divar.ir:444/v/a",
-            "https://divar.ir/v/a/extra",
+            "https://divar.ir/v/a/extra/segment",
             "file:///v/a",
         ):
             with self.subTest(url=url):
