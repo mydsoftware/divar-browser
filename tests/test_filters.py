@@ -140,7 +140,7 @@ class FilterWorkerIntegrationTests(unittest.TestCase):
             second_ads = next(value for kind, value in list(events.queue) if kind == "ads")
             self.assertEqual(second_ads, ["https://divar.ir/v/manual"])
 
-    def test_filter_scan_stops_after_two_no_growth_rounds_even_before_bottom(self):
+    def test_filter_scan_stops_after_three_no_growth_rounds_even_before_bottom(self):
         from browser.dom import _LISTING_STATE_JS, _SCROLL_LISTING_JS
 
         class FakePage:
@@ -185,7 +185,7 @@ class FilterWorkerIntegrationTests(unittest.TestCase):
             worker.page = FakePage()
             worker.collect(5)
 
-            self.assertEqual(worker.page.scroll_calls, 2)
+            self.assertEqual(worker.page.scroll_calls, 3)
             self.assertEqual(worker.ads, [])
             self.assertEqual(worker.config["max_scrolls"], 100)
             self.assertIn(
