@@ -2,7 +2,9 @@ import threading
 import time
 import unittest
 
+from browser.worker import BrowserWorker
 from core.controller import ApplicationController
+from core.events import AppEvent, WorkerCommand
 from core.tasks import TaskManager
 
 
@@ -40,6 +42,17 @@ class ApplicationControllerTests(unittest.TestCase):
         controller.decision("approve", True)
         self.assertEqual(controller.commands.get_nowait(), ("collect", 25))
         self.assertEqual(controller.decisions.get_nowait(), ("approve", True))
+
+    def test_worker_emits_typed_events_compatible_with_tuple_consumers(self):
+        import queue
+
+        events = queue.Queue()
+        worker = BrowserWorker(events, queue.Queue(), queue.Queue(), {})
+        worker.emit("status", "ready")
+        event = events.get_nowait()
+        self.assertIsInstance(event, AppEvent)
+        self.assertEqual(event, ("status", "ready"))
+        self.assertEqual(WorkerCommand("collect", 10), ("collect", 10))
 
     def test_task_manager_stop_without_worker_is_safe(self):
         manager = TaskManager(None, None, None)
