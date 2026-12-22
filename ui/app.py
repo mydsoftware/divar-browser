@@ -88,7 +88,7 @@ class App(tk.Tk):
         action_buttons = [
             ("۱. اجرای Chrome", self.start),
             ("۲. جمع‌آوری آگهی‌ها", self.open_collect_dialog),
-            ("بررسی ساختار صفحه", lambda: self.commands.put(("diagnose",))),
+            ("بررسی ساختار صفحه", lambda: self.controller.command("diagnose")),
             ("توقف", self.stop),
         ]
 
@@ -339,7 +339,7 @@ class App(tk.Tk):
         self.config_data["message"] = self.message.get()
         self.profile_store.save_config(self.active_profile_id, self.config_data)
         self.worker.config["message"] = self.config_data["message"]
-        self.commands.put(("process_one", self.ads[index]))
+        self.controller.command("process_one", self.ads[index])
         self.status.set("ارسال تکی در صف پردازش قرار گرفت...")
 
     def send_group(self):
@@ -359,7 +359,7 @@ class App(tk.Tk):
         self.config_data["message"] = self.message.get()
         self.profile_store.save_config(self.active_profile_id, self.config_data)
         self.worker.config["message"] = self.config_data["message"]
-        self.commands.put(("process",))
+        self.controller.command("process")
         self.status.set("ارسال گروهی در صف پردازش قرار گرفت...")
 
     def open_collect_dialog(self):
@@ -417,7 +417,7 @@ class App(tk.Tk):
 
             self.config_data["max_ads_per_run"] = ad_limit
             self.profile_store.save_config(self.active_profile_id, self.config_data)
-            self.commands.put(("collect", ad_limit))
+            self.controller.command("collect", ad_limit)
             self.status.set(f"در حال استخراج حداکثر {ad_limit} آگهی...")
             dialog.destroy()
 
