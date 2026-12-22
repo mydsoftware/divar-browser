@@ -45,8 +45,8 @@ DB = ROOT / "divar_assistant.db"
 
 # Saved-filter scans stay bounded when a virtualized listing keeps growing.
 FILTER_MAX_SCROLLS = 12
-FILTER_MAX_NO_GROWTH = 2
-FILTER_WAIT_FOR_CONTENT_MS = 1200
+FILTER_MAX_NO_GROWTH = 3
+FILTER_WAIT_FOR_CONTENT_MS = 2200
 
 class BrowserWorker:
     def __init__(self, events, commands, decisions, config):
