@@ -24,8 +24,10 @@ _LISTING_STATE_JS = """() => {
             const parent = card.parentElement;
             if (!parent) break;
             const text = (parent.innerText || '').trim();
-            const linkCount = parent.querySelectorAll('a[href*="/v/"]').length;
-            if (linkCount > 3 || text.length > 1800) break;
+            const uniqueLinks = new Set(
+                Array.from(parent.querySelectorAll('a[href*="/v/"]')).map((link) => link.href)
+            ).size;
+            if (uniqueLinks > 1 || text.length > 1800) break;
             card = parent;
         }
         return {
