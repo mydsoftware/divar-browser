@@ -9,7 +9,9 @@ import time
 from datetime import datetime
 import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox, ttk
+from tkinter import messagebox, simpledialog, ttk
+
+from profiles import ProfileStore
 from urllib.parse import urlparse
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
@@ -36,16 +38,21 @@ DEFAULT_CONFIG = {
 }
 
 
-def read_config():
+def read_config(path=None):
     """Load user settings while filling any missing keys with safe defaults."""
-    if not CONFIG.exists():
+    config_path = Path(path) if path is not None else CONFIG
+    if not config_path.exists():
         return DEFAULT_CONFIG.copy()
-    saved = json.loads(CONFIG.read_text(encoding="utf-8"))
+    saved = json.loads(config_path.read_text(encoding="utf-8"))
     return {**DEFAULT_CONFIG, **saved}
 
 
-def write_config(data):
-    CONFIG.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+def write_config(data, path=None):
+    """Persist only user settings; runtime profile paths must never enter config files."""
+    config_path = Path(path) if path is not None else CONFIG
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    clean = {key: value for key, value in data.items() if not key.startswith("_")}
+    config_path.write_text(json.dumps(clean, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 def valid_ad(url):
@@ -80,15 +87,17 @@ def responsive_column_count(width, breakpoint=620):
     return 1 if int(width) < breakpoint else 2
 
 
-def save_extracted_ad_ids(ad_urls):
-    """Replace the ID export with the IDs from the current extraction only."""
+def save_extracted_ad_ids(ad_urls, file_path=None):
+    """Replace the active profile's ID export with the current extraction only."""
+    path = Path(file_path) if file_path is not None else AD_IDS_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
     ids = list(dict.fromkeys(identifier(url) for url in ad_urls if valid_ad(url)))
-    temporary_file = AD_IDS_FILE.with_name(AD_IDS_FILE.name + ".tmp")
+    temporary_file = path.with_name(path.name + ".tmp")
     temporary_file.write_text(
         "".join(f"{ad_id}\n" for ad_id in ids),
         encoding="utf-8",
     )
-    temporary_file.replace(AD_IDS_FILE)
+    temporary_file.replace(path)
 
 
 def clear_authorized_ad_ids(file_path=None):
@@ -257,8 +266,10 @@ _WAIT_FOR_NEW_LINK_JS = """(known) => {
 
 
 class History:
-    def __init__(self):
-        self.db = sqlite3.connect(DB)
+    def __init__(self, db_path=None):
+        self.db_path = Path(db_path) if db_path is not None else DB
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(self.db_path)
         self.db.execute("""CREATE TABLE IF NOT EXISTS ads (
             ad_id TEXT PRIMARY KEY, url TEXT NOT NULL, status TEXT NOT NULL,
             updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, note TEXT)""")
@@ -298,9 +309,12 @@ class BrowserWorker:
     def run(self):
         try:
             # SQLite connection must be created, used, and closed in this worker thread.
-            self.history = History()
-            profile = ROOT / self.config.get("profile_dir", "chrome_profile")
-            profile.mkdir(exist_ok=True)
+            self.history = History(self.config.get("_db_path", DB))
+            profile = Path(
+                self.config.get("_profile_dir")
+                or ROOT / self.config.get("profile_dir", "chrome_profile")
+            )
+            profile.mkdir(parents=True, exist_ok=True)
             with sync_playwright() as p:
                 context = p.chromium.launch_persistent_context(
                     user_data_dir=str(profile), channel="chrome", headless=False,
@@ -358,11 +372,11 @@ class BrowserWorker:
     def collect(self, requested_limit=None):
         seen, found = set(), []
         try:
-            clear_authorized_ad_ids()
+            clear_authorized_ad_ids(self.config.get("_authorized_ad_ids_file"))
         except RuntimeError as exc:
             self.emit("error", str(exc))
             return
-        save_extracted_ad_ids(found)
+        save_extracted_ad_ids(found, self.config.get("_extracted_ids_file"))
         try:
             limit = parse_collection_limit(
                 requested_limit
@@ -372,7 +386,7 @@ class BrowserWorker:
             max_scrolls = max(1, min(500, int(self.config.get("max_scrolls", 100))))
             self.config["max_ads_per_run"] = limit
             self.config["max_scrolls"] = max_scrolls
-            write_config(self.config)
+            write_config(self.config, self.config.get("_config_path"))
             if self.rate_limited.is_set():
                 self.emit("status", "دیوار پاسخ HTTP 429 داده است؛ برای رعایت محدودیت، استخراج متوقف شد.")
                 return
@@ -396,7 +410,7 @@ class BrowserWorker:
                 before = len(found)
                 found.extend(collect_unique_ad_urls(links, seen, limit - len(found)))
                 grew = len(found) > before
-                save_extracted_ad_ids(found)
+                save_extracted_ad_ids(found, self.config.get("_extracted_ids_file"))
 
                 no_growth = 0 if grew else no_growth + 1
                 if state.get("atBottom") and not grew:
@@ -439,7 +453,7 @@ class BrowserWorker:
                 stopped_by_rate_limit = True
 
             self.ads = found[:limit]
-            save_extracted_ad_ids(self.ads)
+            save_extracted_ad_ids(self.ads, self.config.get("_extracted_ids_file"))
             self.emit("ads", self.ads)
 
             if stopped_by_rate_limit:
@@ -452,7 +466,7 @@ class BrowserWorker:
                 self.emit("status", f"{len(self.ads)} آگهی پیدا شد؛ برای تأیید فهرست رضایت، پیام تأیید را بررسی کنید.")
                 self.emit("collection_complete", len(self.ads))
         except Exception as exc:
-            save_extracted_ad_ids(found)
+            save_extracted_ad_ids(found, self.config.get("_extracted_ids_file"))
             self.ads = found[:limit] if "limit" in locals() else found
             self.emit("ads", self.ads)
             self.emit("error", f"خطا در جمع‌آوری: {exc}")
@@ -496,8 +510,8 @@ class BrowserWorker:
                     controls
                 };
             }""")
-            folder = ROOT / "diagnostics"
-            folder.mkdir(exist_ok=True)
+            folder = Path(self.config.get("_diagnostics_dir") or ROOT / "diagnostics")
+            folder.mkdir(parents=True, exist_ok=True)
             stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             output = folder / f"divar_dom_{stamp}.json"
             output.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -561,7 +575,7 @@ class BrowserWorker:
         for n, url in enumerate(urls, 1):
             if self.stop_event.is_set() or self.rate_limited.is_set():
                 break
-            if not is_authorized_ad(url):
+            if not is_authorized_ad(url, self.config.get("_authorized_ad_ids_file")):
                 self.history.save(url, "needs_manual_check", "شناسه آگهی در فهرست مخاطبان دارای رضایت نیست")
                 self.emit("progress", f"{n}/{total}: آگهی در فهرست مجاز نیست؛ ارسال انجام نشد.")
                 continue
@@ -670,15 +684,35 @@ class App(tk.Tk):
         self.worker = None
         self.thread = None
         self.ads = []
-        self.config_data = read_config()
+        self.profile_store = ProfileStore(ROOT, DEFAULT_CONFIG)
+        self.active_profile_id = self.profile_store.active_profile_id
+        self.config_data = self.profile_store.load_config(self.active_profile_id)
+        self._profile_display_to_id = {}
+        self.profile_var = tk.StringVar(value="")
         self.build()
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.after(150, self.poll)
 
     def build(self):
         """Build a compact, resizable layout with actions kept above the results list."""
-        root = ttk.Frame(self, padding=10)
+        outer = ttk.Frame(self)
+        outer.pack(fill="both", expand=True)
+
+        profile_bar = ttk.Frame(outer, padding=(10, 8, 10, 0))
+        profile_bar.pack(fill="x")
+        ttk.Label(profile_bar, text="پروفایل فعال").pack(side="right", padx=(0, 6))
+        self.profile_combo = ttk.Combobox(
+            profile_bar, textvariable=self.profile_var, state="readonly", width=18
+        )
+        self.profile_combo.pack(side="right", padx=4)
+        self.profile_combo.bind("<<ComboboxSelected>>", self.on_profile_selected)
+        ttk.Button(profile_bar, text="جدید", command=self.add_profile).pack(side="right", padx=2)
+        ttk.Button(profile_bar, text="تغییر نام", command=self.rename_profile).pack(side="right", padx=2)
+        ttk.Button(profile_bar, text="حذف", command=self.delete_profile).pack(side="right", padx=2)
+
+        root = ttk.Frame(outer, padding=10)
         root.pack(fill="both", expand=True)
+        self.refresh_profile_choices()
 
         root.columnconfigure(0, weight=1)
         root.columnconfigure(1, weight=1)
@@ -810,14 +844,126 @@ class App(tk.Tk):
         self.after_idle(arrange_actions)
         self.after_idle(arrange_send_actions)
 
+    def _profile_label(self, profile):
+        return f"{profile['name']}  [{profile['id']}]"
+
+    def refresh_profile_choices(self):
+        profiles = self.profile_store.list_profiles()
+        self._profile_display_to_id = {
+            self._profile_label(profile): profile["id"] for profile in profiles
+        }
+        self.profile_combo.configure(values=list(self._profile_display_to_id))
+        active = self.profile_store.get_profile(self.active_profile_id)
+        self.profile_var.set(self._profile_label(active))
+
+    def _save_profile_config(self):
+        self.config_data["group_url"] = self.group.get().strip()
+        self.config_data["message"] = self.message.get()
+        self.profile_store.save_config(self.active_profile_id, self.config_data)
+
+    def on_profile_selected(self, _event=None):
+        selected_id = self._profile_display_to_id.get(self.profile_var.get())
+        if not selected_id or selected_id == self.active_profile_id:
+            return
+        if self.thread and self.thread.is_alive():
+            messagebox.showwarning(
+                "مرورگر فعال است",
+                "برای جلوگیری از اختلاط نشست‌ها، ابتدا Chrome را با دکمه توقف ببندید.",
+                parent=self,
+            )
+            self.refresh_profile_choices()
+            return
+        self._save_profile_config()
+        self.profile_store.set_active(selected_id)
+        self.active_profile_id = selected_id
+        self.config_data = self.profile_store.load_config(selected_id)
+        self.group.set(self.config_data["group_url"])
+        self.message.set(self.config_data.get("message", "سلام"))
+        self.ads = []
+        self.listbox.delete(0, tk.END)
+        self.worker = None
+        self.thread = None
+        self.refresh_profile_choices()
+        self.status.set(f"پروفایل «{self.config_data['_profile_name']}» فعال شد.")
+
+    def add_profile(self):
+        if self.thread and self.thread.is_alive():
+            messagebox.showwarning("مرورگر فعال است", "ابتدا Chrome را متوقف کنید.", parent=self)
+            return
+        name = simpledialog.askstring("پروفایل جدید", "نام پروفایل را وارد کنید:", parent=self)
+        if name is None:
+            return
+        try:
+            profile = self.profile_store.create(name)
+            self.profile_store.set_active(profile["id"])
+            self.active_profile_id = profile["id"]
+            self.config_data = self.profile_store.load_config(profile["id"])
+            self.group.set(self.config_data["group_url"])
+            self.message.set(self.config_data.get("message", "سلام"))
+            self.ads = []
+            self.listbox.delete(0, tk.END)
+            self.refresh_profile_choices()
+            self.status.set(f"پروفایل «{profile['name']}» ساخته و فعال شد.")
+        except Exception as exc:
+            messagebox.showerror("خطای پروفایل", str(exc), parent=self)
+
+    def rename_profile(self):
+        profile = self.profile_store.get_profile(self.active_profile_id)
+        name = simpledialog.askstring(
+            "تغییر نام پروفایل", "نام جدید را وارد کنید:",
+            initialvalue=profile["name"], parent=self,
+        )
+        if name is None:
+            return
+        try:
+            self.profile_store.rename(self.active_profile_id, name)
+            self.config_data = self.profile_store.load_config(self.active_profile_id)
+            self.refresh_profile_choices()
+            self.status.set("نام پروفایل تغییر کرد.")
+        except Exception as exc:
+            messagebox.showerror("خطای پروفایل", str(exc), parent=self)
+
+    def delete_profile(self):
+        if self.thread and self.thread.is_alive():
+            messagebox.showwarning("مرورگر فعال است", "ابتدا Chrome را متوقف کنید.", parent=self)
+            return
+        profile = self.profile_store.get_profile(self.active_profile_id)
+        if profile["id"] == "default":
+            messagebox.showwarning(
+                "پروفایل پیش‌فرض", "پروفایل پیش‌فرض قابل حذف نیست.", parent=self
+            )
+            return
+        approved = messagebox.askyesno(
+            "حذف کامل پروفایل",
+            f"پروفایل «{profile['name']}» و تمام داده‌های مستقل آن حذف شود؟\n\n"
+            "این کار نشست و کوکی‌های Chrome، تاریخچه، آگهی‌ها و فهرست رضایت را "
+            "به‌صورت دائمی حذف می‌کند.",
+            parent=self,
+        )
+        if not approved:
+            return
+        try:
+            self.profile_store.delete(profile["id"])
+            self.profile_store.set_active("default")
+            self.active_profile_id = "default"
+            self.config_data = self.profile_store.load_config("default")
+            self.group.set(self.config_data["group_url"])
+            self.message.set(self.config_data.get("message", "سلام"))
+            self.ads = []
+            self.listbox.delete(0, tk.END)
+            self.refresh_profile_choices()
+            self.status.set("پروفایل و داده‌های مستقل آن حذف شدند؛ پروفایل پیش‌فرض فعال شد.")
+        except Exception as exc:
+            messagebox.showerror("خطای حذف پروفایل", str(exc), parent=self)
+
     def start(self):
         if self.thread and self.thread.is_alive():
             self.status.set("Chrome از قبل اجرا شده است.")
             return
-        self.config_data["group_url"] = self.group.get().strip()
-        self.config_data["message"] = self.message.get()
-        write_config(self.config_data)
-        self.worker = BrowserWorker(self.events, self.commands, self.decisions, self.config_data)
+        self._save_profile_config()
+        self.worker = BrowserWorker(
+            self.events, self.commands, self.decisions, dict(self.config_data)
+        )
         self.thread = threading.Thread(target=self.worker.run, daemon=True)
         self.thread.start()
 
@@ -845,7 +991,7 @@ class App(tk.Tk):
             messagebox.showerror("خطا", "آگهی انتخاب‌شده معتبر نیست؛ دوباره استخراج کنید.")
             return
         self.config_data["message"] = self.message.get()
-        write_config(self.config_data)
+        self.profile_store.save_config(self.active_profile_id, self.config_data)
         self.worker.config["message"] = self.config_data["message"]
         self.commands.put(("process_one", self.ads[index]))
         self.status.set("ارسال تکی در صف پردازش قرار گرفت...")
@@ -865,7 +1011,7 @@ class App(tk.Tk):
         ):
             return
         self.config_data["message"] = self.message.get()
-        write_config(self.config_data)
+        self.profile_store.save_config(self.active_profile_id, self.config_data)
         self.worker.config["message"] = self.config_data["message"]
         self.commands.put(("process",))
         self.status.set("ارسال گروهی در صف پردازش قرار گرفت...")
@@ -924,7 +1070,7 @@ class App(tk.Tk):
                 return
 
             self.config_data["max_ads_per_run"] = ad_limit
-            write_config(self.config_data)
+            self.profile_store.save_config(self.active_profile_id, self.config_data)
             self.commands.put(("collect", ad_limit))
             self.status.set(f"در حال استخراج حداکثر {ad_limit} آگهی...")
             dialog.destroy()
@@ -972,7 +1118,11 @@ class App(tk.Tk):
                             "فقط با تأیید رضایت واقعی ادامه دهید.",
                             parent=self,
                         )
-                        if approved and create_authorized_from_extracted(confirmed=True):
+                        if approved and create_authorized_from_extracted(
+                            confirmed=True,
+                            extracted_path=self.config_data["_extracted_ids_file"],
+                            authorized_path=self.config_data["_authorized_ad_ids_file"],
+                        ):
                             self.status.set(
                                 f"فهرست رضایت با {value} شناسه ساخته شد؛ "
                                 "محتوای آن با فایل استخراج یکسان است."
