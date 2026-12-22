@@ -39,7 +39,7 @@ def validate_search_url(value):
         parsed.scheme not in ("http", "https")
         or not (host == "divar.ir" or host.endswith(".divar.ir"))
         or not parsed.path.startswith("/s/")
-        or parsed.username or parsed.password
+        or parsed.username or parsed.password or parsed.port is not None
     ):
         raise ValueError("لینک جست‌وجو باید یک نشانی معتبر از صفحه جست‌وجوی دیوار با مسیر /s/ باشد.")
     return raw
