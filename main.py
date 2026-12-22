@@ -376,7 +376,7 @@ class BrowserWorker:
         except RuntimeError as exc:
             self.emit("error", str(exc))
             return
-        save_extracted_ad_ids(found)
+        save_extracted_ad_ids(found, self.config.get("_extracted_ids_file"))
         try:
             limit = parse_collection_limit(
                 requested_limit
