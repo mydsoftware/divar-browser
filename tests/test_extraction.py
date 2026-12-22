@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from extraction.detail import parse_detail_payload
+from extraction.detail import DETAIL_PAYLOAD_JS, parse_detail_payload
 from extraction.listing import normalize_ad_url, normalize_listing_items
 from extraction.repository import DetailRepository
 from filters.engine import collect_matching_ad_items
@@ -69,25 +69,14 @@ class DetailExtractionTests(unittest.TestCase):
         ])
         self.assertNotIn("phone", record)
 
-    def test_does_not_pair_adjacent_definition_terms_as_values(self):
-        payload = {
-            "url": "https://divar.ir/v/ad-attributes",
-            "attributes": [
-                {"label": "متراژ", "value": "ساخت"},
-                {"label": "۹۰", "value": "۱۴۰۵"},
-                {"label": "آسانسور", "value": "پارکینگ"},
-            ],
-        }
-        record = parse_detail_payload(payload)
-        # Parser preserves only explicitly extracted semantic pairs; this test
-        # documents that arbitrary adjacent labels must not be manufactured
-        # into key/value pairs by the DOM collector.
-        self.assertEqual(record["attributes"], payload["attributes"])
+    def test_dom_collector_requires_semantic_definition_and_table_pairs(self):
+        self.assertIn("value.tagName === 'DD'", DETAIL_PAYLOAD_JS)
+        self.assertIn("row.querySelector(':scope > th')", DETAIL_PAYLOAD_JS)
+        self.assertNotIn("if (value) addPair(node.innerText, value.innerText)", DETAIL_PAYLOAD_JS)
 
-    def test_ignores_generic_website_schema_when_selecting_ad_entity(self):
+    def test_prefers_real_estate_schema_over_generic_website_schema(self):
         payload = {
             "url": "https://divar.ir/v/ad-schema",
-            "title": "عنوان آگهی",
             "jsonLd": [{
                 "@graph": [
                     {"@type": "WebSite", "name": "سایت دیوار"},
@@ -96,7 +85,7 @@ class DetailExtractionTests(unittest.TestCase):
             }],
         }
         record = parse_detail_payload(payload)
-        self.assertEqual(record["title"], "عنوان آگهی")
+        self.assertEqual(record["title"], "آپارتمان واقعی")
         self.assertIn("Apartment", record["schema_types"])
 
     def test_rejects_a_mismatched_ad_page(self):
