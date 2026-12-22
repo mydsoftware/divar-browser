@@ -1,0 +1,141 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from filters.engine import collect_matching_ad_items, matches_keywords
+from filters.repository import FilterRepository
+from filters.spec import normalize_filter_spec, validate_search_url
+
+
+def sample_filter(name="فروش آپارتمان", **overrides):
+    data = {
+        "name": name,
+        "search_url": "https://divar.ir/s/dezful/buy-residential",
+        "city": "دزفول",
+        "neighborhood": "فرهنگ‌شهر",
+        "target_count": 25,
+        "category_id": "real_estate",
+        "subcategory_id": "residential_sale",
+        "category_fields": {"price_min": "1000", "price_max": "5000", "area_min": "80"},
+        "include_keywords": ["آسانسور", "پارکینگ"],
+        "exclude_keywords": ["قولنامه"],
+    }
+    data.update(overrides)
+    return data
+
+
+class FilterSpecTests(unittest.TestCase):
+    def test_normalizes_and_preserves_filter_conditions(self):
+        value = normalize_filter_spec(sample_filter(
+            include_keywords="آسانسور، پارکینگ\nآسانسور",
+            exclude_keywords="قولنامه, معاوضه",
+        ))
+        self.assertEqual(value["target_count"], 25)
+        self.assertEqual(value["include_keywords"], ["آسانسور", "پارکینگ"])
+        self.assertEqual(value["exclude_keywords"], ["قولنامه", "معاوضه"])
+        self.assertEqual(value["category_fields"]["price_min"], "1000")
+
+    def test_rejects_non_divar_or_non_search_urls(self):
+        for url in (
+            "https://example.com/s/dezful",
+            "https://divar.ir/v/123",
+            "file:///s/dezful",
+            "https://user:pass@divar.ir/s/dezful",
+        ):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                validate_search_url(url)
+
+    def test_rejects_invalid_count_and_conflicting_keywords(self):
+        with self.assertRaises(ValueError):
+            normalize_filter_spec(sample_filter(target_count=0))
+        with self.assertRaises(ValueError):
+            normalize_filter_spec(sample_filter(
+                include_keywords=["پارکینگ"], exclude_keywords=["پارکینگ"]
+            ))
+
+    def test_rejects_invalid_category_fields_and_range(self):
+        with self.assertRaises(ValueError):
+            normalize_filter_spec(sample_filter(category_fields={"rooms": "12"}))
+        with self.assertRaises(ValueError):
+            normalize_filter_spec(sample_filter(
+                category_fields={"price_min": "9000", "price_max": "100"}
+            ))
+
+
+class KeywordFilterTests(unittest.TestCase):
+    def test_all_include_terms_must_match_and_any_exclude_rejects(self):
+        self.assertTrue(matches_keywords("آپارتمان دارای آسانسور و پارکینگ", ["آسانسور", "پارکینگ"], []))
+        self.assertFalse(matches_keywords("آپارتمان دارای آسانسور", ["آسانسور", "پارکینگ"], []))
+        self.assertFalse(matches_keywords("پارکینگ قولنامه‌ای", ["پارکینگ"], ["قولنامه"]))
+        self.assertTrue(matches_keywords("آپارتمان سنددار", [], ["قولنامه"]))
+
+    def test_collection_counts_observed_rejected_cards_for_scroll_progress(self):
+        seen = set()
+        items = [
+            {"url": "https://divar.ir/v/rejected", "text": "زمین قولنامه‌ای"},
+            {"url": "https://divar.ir/v/accepted", "text": "آپارتمان آسانسور پارکینگ"},
+            {"url": "https://divar.ir/v/accepted", "text": "duplicate"},
+        ]
+        accepted, observed = collect_matching_ad_items(
+            items, seen, 10, ["آسانسور"], ["قولنامه"]
+        )
+        self.assertEqual(accepted, ["https://divar.ir/v/accepted"])
+        self.assertEqual(observed, 2)
+        self.assertEqual(len(seen), 2)
+
+    def test_legacy_link_only_items_work_without_keyword_conditions(self):
+        accepted, observed = collect_matching_ad_items(
+            ["https://divar.ir/v/one", "https://divar.ir/v/two"], set(), 10
+        )
+        self.assertEqual(len(accepted), 2)
+        self.assertEqual(observed, 2)
+
+
+class FilterRepositoryTests(unittest.TestCase):
+    def test_filters_persist_update_copy_delete_and_run_snapshot_survives(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            repository = FilterRepository(Path(temp_dir) / "profile.db")
+            saved = repository.save_filter(sample_filter())
+            reopened = FilterRepository(Path(temp_dir) / "profile.db")
+            self.assertEqual(reopened.get_filter(saved["id"])["city"], "دزفول")
+            self.assertEqual(len(reopened.list_filters()), 1)
+
+            updated = dict(saved)
+            updated["name"] = "نسخه ویرایش‌شده"
+            updated["target_count"] = 40
+            changed = reopened.save_filter(updated, saved["id"])
+            self.assertEqual(changed["target_count"], 40)
+
+            copied = reopened.copy_filter(saved["id"], "کپی مستقل")
+            self.assertNotEqual(copied["id"], saved["id"])
+            self.assertEqual(copied["target_count"], 40)
+
+            run_id = reopened.start_run(saved["id"], changed)
+            self.assertTrue(reopened.finish_run(run_id, "completed", 17))
+            reopened.delete_filter(saved["id"])
+            runs = reopened.list_runs()
+            self.assertEqual(len(runs), 1)
+            self.assertEqual(runs[0]["filter_snapshot"]["name"], "نسخه ویرایش‌شده")
+            self.assertEqual(runs[0]["result_count"], 17)
+            self.assertEqual(runs[0]["status"], "completed")
+
+    def test_profile_databases_are_isolated(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            first = FilterRepository(Path(temp_dir) / "profile-a.db")
+            second = FilterRepository(Path(temp_dir) / "profile-b.db")
+            first.save_filter(sample_filter("فیلتر پروفایل اول"))
+            self.assertEqual(len(first.list_filters()), 1)
+            self.assertEqual(second.list_filters(), [])
+
+    def test_running_status_can_finish_only_once(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            repository = FilterRepository(Path(temp_dir) / "profile.db")
+            run_id = repository.start_run(None, sample_filter())
+            self.assertTrue(repository.finish_run(run_id, "stopped", 3, "user"))
+            self.assertFalse(repository.finish_run(run_id, "completed", 25))
+            with self.assertRaises(ValueError):
+                repository.finish_run(run_id, "unknown")
+
+
+if __name__ == "__main__":
+    unittest.main()
