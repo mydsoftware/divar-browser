@@ -316,7 +316,7 @@ class CollectionSafetyTests(unittest.TestCase):
              patch.object(main, "write_config"):
             worker.collect(20)
 
-        save_ids.assert_called_with([])
+        save_ids.assert_called_with([], None)
         emitted = []
         while not events.empty():
             emitted.append(events.get_nowait())
@@ -411,6 +411,53 @@ class CollectionSafetyTests(unittest.TestCase):
         self.assertEqual(worker.ads[-1], "https://divar.ir/v/ad-49")
 
 
+
+
+
+class ProfileDataIsolationTests(unittest.TestCase):
+    def test_extracted_ids_are_written_to_the_selected_profile_file(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            default_file = root / "legacy_ids.txt"
+            profile_file = root / "profile_a" / "extracted_ad_ids.txt"
+            with patch.object(main, "AD_IDS_FILE", default_file):
+                main.save_extracted_ad_ids(
+                    ["https://divar.ir/v/a1", "https://divar.ir/v/a2"],
+                    profile_file,
+                )
+            self.assertEqual(profile_file.read_text(encoding="utf-8"), "a1\\na2\\n")
+            self.assertFalse(default_file.exists())
+
+    def test_consent_allowlists_do_not_cross_profiles(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            extracted_a = root / "a" / "extracted.txt"
+            consent_a = root / "a" / "authorized.txt"
+            consent_b = root / "b" / "authorized.txt"
+            extracted_a.parent.mkdir(parents=True)
+            extracted_a.write_text("ad-a\\n", encoding="utf-8")
+            self.assertTrue(main.create_authorized_from_extracted(
+                confirmed=True,
+                extracted_path=extracted_a,
+                authorized_path=consent_a,
+            ))
+            url = "https://divar.ir/v/ad-a"
+            self.assertTrue(main.is_authorized_ad(url, consent_a))
+            self.assertFalse(main.is_authorized_ad(url, consent_b))
+
+    def test_sqlite_history_is_separate_per_profile(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            history_a = main.History(root / "a" / "history.db")
+            history_b = main.History(root / "b" / "history.db")
+            try:
+                url = "https://divar.ir/v/ad-a"
+                history_a.save(url, "send_clicked")
+                self.assertTrue(history_a.exists("ad-a"))
+                self.assertFalse(history_b.exists("ad-a"))
+            finally:
+                history_a.close()
+                history_b.close()
 
 
 if __name__ == "__main__":
