@@ -43,6 +43,8 @@ class CategoryRegistryTests(unittest.TestCase):
             normalize_filter_values("vehicle", {"gearbox": "spaceship"})
         with self.assertRaises(ValueError):
             normalize_filter_values("vehicle", {"year_min": "1400.5"})
+        with self.assertRaises(ValueError):
+            normalize_filter_values("real_estate", {"price_min": "900", "price_max": "100"})
 
     def test_category_settings_keep_filter_sets_separate(self):
         values = category_settings(
