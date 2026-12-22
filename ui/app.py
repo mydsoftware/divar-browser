@@ -9,7 +9,7 @@ from tkinter import messagebox, simpledialog, ttk
 from core.controller import ApplicationController
 from core.ads import parse_collection_limit, responsive_column_count
 from core.settings import DEFAULT_CONFIG
-from categories import list_categories, list_subcategories, get_fields
+from categories import list_categories, list_subcategories, get_fields, normalize_filter_values
 from messaging.consent import create_authorized_from_extracted
 from profiles import ProfileStore
 
@@ -101,6 +101,11 @@ class App(tk.Tk):
         self.subcategory_combo.bind("<<ComboboxSelected>>", self.on_subcategory_selected)
         self.category_fields_frame = ttk.Frame(category_frame)
         self.category_fields_frame.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(7, 0))
+        ttk.Label(
+            category_frame,
+            text="این ویژگی‌ها در تنظیمات همین پروفایل ذخیره می‌شوند؛ اتصال آن‌ها به فیلتر جست‌وجوی دیوار در فاز بعد انجام می‌شود.",
+            wraplength=850, justify="right",
+        ).grid(row=2, column=0, columnspan=2, sticky="ew", pady=(5, 0))
         self.refresh_category_controls()
 
         ttk.Label(root, text="متن پیام").grid(
@@ -361,6 +366,7 @@ class App(tk.Tk):
             self.config_data = self.profile_store.load_config(profile["id"])
             self.group.set(self.config_data["group_url"])
             self.message.set(self.config_data.get("message", "سلام"))
+            self.refresh_category_controls()
             self.ads = []
             self.listbox.delete(0, tk.END)
             self.refresh_profile_choices()
@@ -410,6 +416,7 @@ class App(tk.Tk):
             self.config_data = self.profile_store.load_config("default")
             self.group.set(self.config_data["group_url"])
             self.message.set(self.config_data.get("message", "سلام"))
+            self.refresh_category_controls()
             self.ads = []
             self.listbox.delete(0, tk.END)
             self.refresh_profile_choices()
@@ -420,6 +427,17 @@ class App(tk.Tk):
     def start(self):
         if self.thread and self.thread.is_alive():
             self.status.set("Chrome از قبل اجرا شده است.")
+            return
+        self._capture_category_fields()
+        try:
+            normalize_filter_values(
+                self.config_data.get("category_id", "real_estate"),
+                self.config_data.get("category_filter_sets", {}).get(
+                    self.config_data.get("category_id", "real_estate"), {}
+                ),
+            )
+        except ValueError as exc:
+            messagebox.showerror("ویژگی نامعتبر", str(exc), parent=self)
             return
         self._save_profile_config()
         self.worker = self.controller.start(dict(self.config_data))
