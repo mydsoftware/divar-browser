@@ -69,8 +69,8 @@ DETAIL_PAYLOAD_JS = r"""() => {
   }
   const locationNode = document.querySelector('.kt-info-row__title');
   const locationText = locationNode ? clean(locationNode.innerText, 500) : '';
-  const locationMatch = locationText.match(/در\\s+(.+)$/);
-  const location = locationMatch ? locationMatch[1].replace(/،\\s*$/, '').trim() : '';
+  const locationMatch = locationText.match(/در\s+(.+)$/);
+  const parsedLocation = locationMatch ? locationMatch[1].replace(/،\s*$/, '').trim() : '';
   const priceRow = (label) => {
     const row = Array.from(document.querySelectorAll('.kt-base-row.kt-unexpandable-row'))
       .find((item) => clean(item.querySelector('.kt-unexpandable-row__title')?.innerText, 100) === label);
@@ -88,7 +88,7 @@ DETAIL_PAYLOAD_JS = r"""() => {
     price: priceRow('قیمت کل') || meta('meta[property="product:price:amount"]') || meta('meta[property="og:price:amount"]'),
     pricePerMeter: priceRow('قیمت هر متر'),
     currency: meta('meta[property="product:price:currency"]') || meta('meta[property="og:price:currency"]') || (priceRow('قیمت کل').includes('تومان') ? 'تومان' : ''),
-    location,
+    location: parsedLocation,
     jsonLd,
     attributes: [...pairs, ...features],
     imageUrls: Array.from(new Set(images)).slice(0, 40)
