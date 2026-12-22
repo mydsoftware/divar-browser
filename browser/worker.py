@@ -314,8 +314,29 @@ class BrowserWorker:
                         return
                     if not valid_ad(self.page.url) or identifier(self.page.url) != identifier(url):
                         raise ValueError("صفحه بازشده با شناسه آگهی انتخابی تطابق ندارد.")
-                    self.page.wait_for_timeout(350)
+                    # Divar is a hydrated SPA: domcontentloaded is not a
+                    # guarantee that the actual ad payload has rendered.
+                    try:
+                        self.page.wait_for_function(
+                            """() => {
+                                const title = (document.querySelector('h1')?.innerText ||
+                                    document.querySelector('meta[property="og:title"]')?.content ||
+                                    document.title || '').trim();
+                                const hasAdSchema = Array.from(
+                                    document.querySelectorAll('script[type="application/ld+json"]')
+                                ).some((node) => /Apartment|Product|RealEstateListing/i.test(node.textContent || ''));
+                                return (title && title !== 'سایت دیوار') || hasAdSchema;
+                            }""",
+                            timeout=10000,
+                        )
+                    except PlaywrightTimeoutError:
+                        pass
+                    if self.stop_event.is_set():
+                        self.emit("details_stopped", {"records": records, "errors": errors, "reason": "user"})
+                        return
                     record = extract_detail_payload(self.page, url)
+                    if record.get("title", "").strip() in ("", "سایت دیوار"):
+                        raise ValueError("صفحه آگهی بارگذاری نشد یا دیوار صفحه عمومی/محدودیت نمایش داده است؛ رکورد ناقص ذخیره نشد.")
                     repository.append(record)
                     records += 1
                     self.emit("detail_progress", f"{index}/{total}: جزئیات ذخیره شد.")
