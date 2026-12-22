@@ -138,6 +138,13 @@ def normalize_filter_values(category_id, values):
         elif field["type"] == "select" and value not in field["options"]:
             raise ValueError(f"{field['label']}: گزینه انتخاب‌شده معتبر نیست.")
         normalized[key] = value
+    for lower, upper in (
+        ("price_min", "price_max"), ("area_min", "area_max"),
+        ("year_min", "year_max"), ("salary_min", "salary_max"),
+    ):
+        if lower in normalized and upper in normalized:
+            if int(normalized[lower]) > int(normalized[upper]):
+                raise ValueError(f"{lower} نباید از {upper} بزرگ‌تر باشد.")
     return normalized
 
 
