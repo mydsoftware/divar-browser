@@ -52,6 +52,7 @@ class BrowserWorker:
         self.history = None
         self.processing = False
         self.rate_limited = threading.Event()
+        self.collecting = False
 
     def emit(self, kind, value=None):
         self.events.put(AppEvent(kind, value))
@@ -99,9 +100,12 @@ class BrowserWorker:
                             )
                             if self.rate_limited.is_set():
                                 self.emit("collection_stopped", "http_429")
-                            elif not self.stop_event.is_set():
+                            elif self.stop_event.is_set():
+                                self.emit("collection_stopped", "user")
+                            else:
                                 self.collect(spec["target_count"])
-                        except (ValueError, KeyError) as exc:
+                        except Exception as exc:
+                            self.config.pop("_active_filter_spec", None)
                             self.emit("error", f"فیلتر اجرا نشد: {exc}")
                     elif cmd[0] == "process":
                         if not self.processing:
@@ -146,6 +150,7 @@ class BrowserWorker:
             self.emit("error", str(exc))
             return
         save_extracted_ad_ids(found, self.config.get("_extracted_ids_file"))
+        self.collecting = True
         try:
             limit = parse_collection_limit(
                 requested_limit
@@ -248,6 +253,8 @@ class BrowserWorker:
             self.ads = found[:limit] if "limit" in locals() else found
             self.emit("ads", self.ads)
             self.emit("error", f"خطا در جمع‌آوری: {exc}")
+        finally:
+            self.collecting = False
 
     def inspect_dom(self):
         """Save a privacy-conscious inventory of visible interactive controls on the current page."""
