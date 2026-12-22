@@ -10,22 +10,8 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, simpledialog, ttk
 
-from profiles import ProfileStore
-
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
-
-ROOT = Path(__file__).resolve().parent
-CONFIG = ROOT / "config.json"
-DB = ROOT / "divar_assistant.db"
-AD_IDS_FILE = ROOT / "extracted_ad_ids.txt"
-AUTHORIZED_AD_IDS_FILE = ROOT / "authorized_ad_ids.txt"
-AD_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
-
-CHAT_BUTTON_NAME = "چت"
-CHAT_URL_PATTERN = re.compile(r"^https?://(?:www\.)?divar\.ir/chat/[^/?#]+/?$")
-MESSAGE_COMPOSER_SELECTOR = 'textarea[placeholder="متنی بنویسید"]'
-SEND_BUTTON_NAME = "ارسال پیام"
-
+from profiles import ProfileStore
 from core.settings import (
     DEFAULT_CONFIG,
     read_config as _read_config,
@@ -57,7 +43,7 @@ AD_IDS_FILE = ROOT / "extracted_ad_ids.txt"
 AUTHORIZED_AD_IDS_FILE = ROOT / "authorized_ad_ids.txt"
 
 CHAT_BUTTON_NAME = "چت"
-CHAT_URL_PATTERN = re.compile(r"^https?://(?:www\\.)?divar\\.ir/chat/[^/?#]+/?$")
+CHAT_URL_PATTERN = re.compile(r"^https?://(?:www\.)?divar\.ir/chat/[^/?#]+/?$")
 MESSAGE_COMPOSER_SELECTOR = 'textarea[placeholder="متنی بنویسید"]'
 SEND_BUTTON_NAME = "ارسال پیام"
 
