@@ -647,6 +647,8 @@ class App(tk.Tk):
             while True:
                 kind, value = self.events.get_nowait()
                 if kind in ("status", "progress"):
+                    if kind == "status" and value == "برنامه متوقف شد.":
+                        self._collection_pending = False
                     self.status.set(value)
                 elif kind == "ads":
                     self.ads = value
