@@ -69,6 +69,36 @@ class DetailExtractionTests(unittest.TestCase):
         ])
         self.assertNotIn("phone", record)
 
+    def test_does_not_pair_adjacent_definition_terms_as_values(self):
+        payload = {
+            "url": "https://divar.ir/v/ad-attributes",
+            "attributes": [
+                {"label": "متراژ", "value": "ساخت"},
+                {"label": "۹۰", "value": "۱۴۰۵"},
+                {"label": "آسانسور", "value": "پارکینگ"},
+            ],
+        }
+        record = parse_detail_payload(payload)
+        # Parser preserves only explicitly extracted semantic pairs; this test
+        # documents that arbitrary adjacent labels must not be manufactured
+        # into key/value pairs by the DOM collector.
+        self.assertEqual(record["attributes"], payload["attributes"])
+
+    def test_ignores_generic_website_schema_when_selecting_ad_entity(self):
+        payload = {
+            "url": "https://divar.ir/v/ad-schema",
+            "title": "عنوان آگهی",
+            "jsonLd": [{
+                "@graph": [
+                    {"@type": "WebSite", "name": "سایت دیوار"},
+                    {"@type": "Apartment", "name": "آپارتمان واقعی"},
+                ]
+            }],
+        }
+        record = parse_detail_payload(payload)
+        self.assertEqual(record["title"], "عنوان آگهی")
+        self.assertIn("Apartment", record["schema_types"])
+
     def test_rejects_a_mismatched_ad_page(self):
         with self.assertRaises(ValueError):
             parse_detail_payload(
