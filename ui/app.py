@@ -635,6 +635,8 @@ class App(tk.Tk):
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
 
     def _extracted_result_count(self):
+        if not getattr(self.worker, "collecting", False):
+            return len(self.ads)
         path = self.config_data.get("_extracted_ids_file")
         try:
             return len([
