@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 import queue
 import re
-import sqlite3
 import threading
 import time
 from datetime import datetime
@@ -12,7 +11,6 @@ from pathlib import Path
 from tkinter import messagebox, simpledialog, ttk
 
 from profiles import ProfileStore
-from urllib.parse import urlparse
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 
@@ -28,173 +26,89 @@ CHAT_URL_PATTERN = re.compile(r"^https?://(?:www\.)?divar\.ir/chat/[^/?#]+/?$")
 MESSAGE_COMPOSER_SELECTOR = 'textarea[placeholder="متنی بنویسید"]'
 SEND_BUTTON_NAME = "ارسال پیام"
 
-DEFAULT_CONFIG = {
-    "group_url": "https://divar.ir/s/dezful/buy-residential",
-    "message": "سلام",
-    "profile_dir": "chrome_profile",
-    "max_ads_per_run": 10,
-    "max_scrolls": 100,
-    "delay_seconds": 8,
-}
+from core.settings import (
+    DEFAULT_CONFIG,
+    read_config as _read_config,
+    write_config as _write_config,
+)
+from core.ads import (
+    collect_unique_ad_urls,
+    identifier,
+    is_divar_rate_limit_response,
+    parse_collection_limit,
+    responsive_column_count,
+    should_finish_collection,
+    valid_ad,
+)
+from messaging.consent import (
+    AD_ID_PATTERN,
+    authorized_ad_ids as _authorized_ad_ids,
+    clear_authorized_ad_ids as _clear_authorized_ad_ids,
+    create_authorized_from_extracted as _create_authorized_from_extracted,
+    is_authorized_ad as _is_authorized_ad,
+    save_extracted_ad_ids as _save_extracted_ad_ids,
+)
+from database.history import HistoryRepository
+
+ROOT = Path(__file__).resolve().parent
+CONFIG = ROOT / "config.json"
+DB = ROOT / "divar_assistant.db"
+AD_IDS_FILE = ROOT / "extracted_ad_ids.txt"
+AUTHORIZED_AD_IDS_FILE = ROOT / "authorized_ad_ids.txt"
+
+CHAT_BUTTON_NAME = "چت"
+CHAT_URL_PATTERN = re.compile(r"^https?://(?:www\\.)?divar\\.ir/chat/[^/?#]+/?$")
+MESSAGE_COMPOSER_SELECTOR = 'textarea[placeholder="متنی بنویسید"]'
+SEND_BUTTON_NAME = "ارسال پیام"
 
 
 def read_config(path=None):
-    """Load user settings while filling any missing keys with safe defaults."""
-    config_path = Path(path) if path is not None else CONFIG
-    if not config_path.exists():
-        return DEFAULT_CONFIG.copy()
-    saved = json.loads(config_path.read_text(encoding="utf-8"))
-    return {**DEFAULT_CONFIG, **saved}
+    """Compatibility facade; profile-aware callers pass their own config path."""
+    return _read_config(path if path is not None else CONFIG)
 
 
 def write_config(data, path=None):
-    """Persist only user settings; runtime profile paths must never enter config files."""
-    config_path = Path(path) if path is not None else CONFIG
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-    clean = {key: value for key, value in data.items() if not key.startswith("_")}
-    config_path.write_text(json.dumps(clean, ensure_ascii=False, indent=2), encoding="utf-8")
-
-
-def valid_ad(url):
-    p = urlparse(url)
-    host = (p.hostname or "").lower()
-    return (
-        p.scheme in ("http", "https")
-        and (host == "divar.ir" or host.endswith(".divar.ir"))
-        and p.path.startswith("/v/")
-    )
-
-
-def identifier(url):
-    return urlparse(url).path.rstrip("/").split("/")[-1]
-
-
-def parse_collection_limit(value):
-    """Accept any positive integer target; do not impose the old nine-ad ceiling."""
-    try:
-        limit = int(str(value).strip())
-    except (TypeError, ValueError):
-        raise ValueError("تعداد آگهی باید یک عدد صحیح مثبت باشد.") from None
-    if limit < 1:
-        raise ValueError("تعداد آگهی باید حداقل ۱ باشد.")
-    return limit
-
-
-
-
-def responsive_column_count(width, breakpoint=620):
-    """Use a single-column action layout when the available width is narrow."""
-    return 1 if int(width) < breakpoint else 2
+    """Compatibility facade that keeps runtime paths out of persisted settings."""
+    return _write_config(data, path if path is not None else CONFIG)
 
 
 def save_extracted_ad_ids(ad_urls, file_path=None):
-    """Replace the active profile's ID export with the current extraction only."""
-    path = Path(file_path) if file_path is not None else AD_IDS_FILE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    ids = list(dict.fromkeys(identifier(url) for url in ad_urls if valid_ad(url)))
-    temporary_file = path.with_name(path.name + ".tmp")
-    temporary_file.write_text(
-        "".join(f"{ad_id}\n" for ad_id in ids),
-        encoding="utf-8",
+    return _save_extracted_ad_ids(
+        ad_urls, file_path if file_path is not None else AD_IDS_FILE
     )
-    temporary_file.replace(path)
 
 
 def clear_authorized_ad_ids(file_path=None):
-    """Remove previous approval before starting a new extraction."""
-    path = Path(file_path) if file_path is not None else AUTHORIZED_AD_IDS_FILE
-    try:
-        path.unlink(missing_ok=True)
-    except OSError as exc:
-        raise RuntimeError(f"پاک‌کردن فایل رضایت قبلی ممکن نشد: {exc}") from exc
+    return _clear_authorized_ad_ids(
+        file_path if file_path is not None else AUTHORIZED_AD_IDS_FILE
+    )
 
 
 def create_authorized_from_extracted(confirmed=False, extracted_path=None, authorized_path=None):
-    """Copy the latest extracted IDs into the allowlist only after explicit confirmation."""
-    if not confirmed:
-        return False
-    source = Path(extracted_path) if extracted_path is not None else AD_IDS_FILE
-    destination = Path(authorized_path) if authorized_path is not None else AUTHORIZED_AD_IDS_FILE
-    try:
-        lines = source.read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeError):
-        return False
-    ids = list(dict.fromkeys(
-        line.strip() for line in lines
-        if line.strip() and AD_ID_PATTERN.fullmatch(line.strip())
-    ))
-    if not ids:
-        return False
-    temporary_file = destination.with_name(destination.name + ".tmp")
-    try:
-        temporary_file.write_text("".join(f"{ad_id}\n" for ad_id in ids), encoding="utf-8")
-        temporary_file.replace(destination)
-    except OSError:
-        try:
-            temporary_file.unlink(missing_ok=True)
-        except OSError:
-            pass
-        return False
-    return True
+    return _create_authorized_from_extracted(
+        confirmed,
+        extracted_path if extracted_path is not None else AD_IDS_FILE,
+        authorized_path if authorized_path is not None else AUTHORIZED_AD_IDS_FILE,
+    )
 
 
 def authorized_ad_ids(file_path=None):
-    """Load explicitly consented ad IDs; missing or empty files deny all sends."""
-    path = Path(file_path) if file_path is not None else AUTHORIZED_AD_IDS_FILE
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except FileNotFoundError:
-        return set()
-    except (OSError, UnicodeError):
-        return set()
-
-    ids = set()
-    for line in lines:
-        ad_id = line.strip()
-        if not ad_id or ad_id.startswith("#"):
-            continue
-        if AD_ID_PATTERN.fullmatch(ad_id):
-            ids.add(ad_id)
-    return ids
+    return _authorized_ad_ids(
+        file_path if file_path is not None else AUTHORIZED_AD_IDS_FILE
+    )
 
 
 def is_authorized_ad(url, file_path=None):
-    return valid_ad(url) and identifier(url) in authorized_ad_ids(file_path)
+    return _is_authorized_ad(
+        url, file_path if file_path is not None else AUTHORIZED_AD_IDS_FILE
+    )
 
 
-def collect_unique_ad_urls(links, seen=None, limit=None):
-    """Normalize visible Divar links and return only new unique ad URLs."""
-    seen = seen if seen is not None else set()
-    if limit is not None and limit <= 0:
-        return []
-    collected = []
-    for link in links:
-        clean = str(link).split("?")[0].split("#")[0]
-        if valid_ad(clean) and clean not in seen:
-            seen.add(clean)
-            collected.append(clean)
-            if limit is not None and len(collected) >= limit:
-                break
-    return collected
+class History(HistoryRepository):
+    """Backward-compatible repository facade using the active legacy DB path."""
 
-
-def should_finish_collection(found_count, limit, at_bottom, no_growth, bottom_no_growth,
-                             max_no_growth=6, bottom_confirmations=2):
-    """Bound collection when the target is met or the listing has genuinely stopped growing."""
-    if found_count >= limit:
-        return True
-    if no_growth >= max_no_growth:
-        return True
-    return bool(at_bottom and bottom_no_growth >= bottom_confirmations)
-
-
-def is_divar_rate_limit_response(response):
-    """Return True only for HTTP 429 responses originating from a Divar host."""
-    try:
-        host = (urlparse(response.url).hostname or "").lower()
-        return response.status == 429 and (host == "divar.ir" or host.endswith(".divar.ir"))
-    except (AttributeError, TypeError, ValueError):
-        return False
+    def __init__(self, db_path=None):
+        super().__init__(db_path if db_path is not None else DB)
 
 
 _LISTING_STATE_JS = """() => {
