@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import main
+import browser.worker as worker_module
 
 
 class UrlValidationTests(unittest.TestCase):
@@ -195,7 +196,7 @@ class ProcessingGuardTests(unittest.TestCase):
         worker = main.BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {})
         worker.history = FakeHistory()
         worker.page = NeverNavigatePage()
-        with patch.object(main, "is_authorized_ad", return_value=False):
+        with patch.object(worker_module, "is_authorized_ad", return_value=False):
             worker.process_urls([url])
 
         self.assertEqual(worker.history.saved[0][1], "needs_manual_check")
@@ -214,7 +215,7 @@ class ProcessingGuardTests(unittest.TestCase):
         worker = main.BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {})
         worker.history = CompletedHistory()
         worker.page = NeverNavigatePage()
-        with patch.object(main, "is_authorized_ad", return_value=True):
+        with patch.object(worker_module, "is_authorized_ad", return_value=True):
             worker.process_urls([url])
 
     def test_rate_limit_prevents_starting_any_ad_processing(self):
@@ -311,9 +312,9 @@ class CollectionSafetyTests(unittest.TestCase):
                 raise AssertionError("Collection must not read or scroll after stop")
 
         worker.page = NeverReadPage()
-        with patch.object(main, "clear_authorized_ad_ids"), \
-             patch.object(main, "save_extracted_ad_ids") as save_ids, \
-             patch.object(main, "write_config"):
+        with patch.object(worker_module, "clear_authorized_ad_ids"), \
+             patch.object(worker_module, "save_extracted_ad_ids") as save_ids, \
+             patch.object(worker_module, "write_config"):
             worker.collect(20)
 
         save_ids.assert_called_with([], None)
@@ -343,11 +344,13 @@ class CollectionSafetyTests(unittest.TestCase):
                 raise AssertionError("Unexpected page evaluation script")
 
         worker.page = RateLimitedPage()
-        with patch.object(main, "clear_authorized_ad_ids"), \
-             patch.object(main, "save_extracted_ad_ids"), \
-             patch.object(main, "write_config"):
+        with patch.object(worker_module, "clear_authorized_ad_ids"), \
+             patch.object(worker_module, "save_extracted_ad_ids"), \
+             patch.object(worker_module, "write_config"):
             worker.collect(20)
 
+        errors = [value for kind, value in list(events.queue) if kind == "error"]
+        self.assertFalse(errors, f"worker emitted an error: {errors}")
         self.assertEqual(len(worker.ads), 9)
         emitted = []
         while not events.empty():
@@ -400,11 +403,13 @@ class CollectionSafetyTests(unittest.TestCase):
             "max_scrolls": 20,
         })
         worker.page = FakePage(batches)
-        with patch.object(main, "clear_authorized_ad_ids"), \
-             patch.object(main, "save_extracted_ad_ids"), \
-             patch.object(main, "write_config"):
+        with patch.object(worker_module, "clear_authorized_ad_ids"), \
+             patch.object(worker_module, "save_extracted_ad_ids"), \
+             patch.object(worker_module, "write_config"):
             worker.collect(50)
 
+        errors = [value for kind, value in list(worker.events.queue) if kind == "error"]
+        self.assertFalse(errors, f"worker emitted an error: {errors}")
         self.assertEqual(len(worker.ads), 50)
         self.assertEqual(len(set(worker.ads)), 50)
         self.assertEqual(worker.ads[0], "https://divar.ir/v/ad-0")

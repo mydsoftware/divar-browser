@@ -33,7 +33,7 @@
 
 در هر تغییر Python، تا حد امکان این دستورات اجرا شوند:
 
-    python -m compileall -q main.py tests
+    python -m compileall -q main.py profiles.py core messaging database browser ui tests
     python -m unittest discover -s tests -v
 
 - تست جدید برای هر باگ قابل بازتولید اضافه شود.

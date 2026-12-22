@@ -87,9 +87,22 @@
 ## اجرای تست‌های واحد
 پس از نصب وابستگی‌ها:
 ```bash
-python -m compileall -q main.py tests
+python -m compileall -q main.py profiles.py core messaging database browser ui tests
 python -m unittest discover -s tests -v
 ```
 
 ## وضعیت
 این نسخه MVP است. انتخابگرهای رابط دیوار باید روی نسخه جاری سایت آزمایش شوند؛ تست‌های واحد جایگزین تست عملی مرورگر نیستند.
+
+
+## معماری ماژولار
+
+کد به‌صورت مرحله‌ای به بسته‌های مستقل منتقل شده است:
+- `core/`: تنظیمات، قواعد دامنه، Application Controller، Task Manager و قراردادهای تایپ‌شده رویداد/فرمان
+- `browser/`: اسکریپت‌های DOM و چرخه‌عمر Browser Worker
+- `database/`: Repository تاریخچه SQLite
+- `messaging/`: رضایت، allowlist و قراردادهای انتخابگر چت
+- `ui/`: رابط Tkinter
+- `profiles.py`: مدیریت پروفایل‌ها (در مرحله بعد به بسته profiles منتقل می‌شود)
+
+`main.py` به نقطه ورود و لایه سازگاری برای APIهای نسخه قبلی محدود شده است. این ساختار Modular Monolith است؛ همه اجزا در یک برنامه و فرایند اجرا می‌شوند.
