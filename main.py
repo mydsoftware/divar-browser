@@ -73,6 +73,13 @@ def parse_collection_limit(value):
     return limit
 
 
+
+
+def responsive_column_count(width, breakpoint=620):
+    """Use a single-column action layout when the available width is narrow."""
+    return 1 if int(width) < breakpoint else 2
+
+
 def save_extracted_ad_ids(ad_urls):
     """Replace the ID export with the IDs from the current extraction only."""
     ids = list(dict.fromkeys(identifier(url) for url in ad_urls if valid_ad(url)))
@@ -653,8 +660,12 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Divar Browser — دستیار پیام دیوار")
-        self.geometry("900x720")
-        self.minsize(560, 500)
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        initial_width = min(960, max(480, screen_width - 80))
+        initial_height = min(760, max(420, screen_height - 100))
+        self.geometry(f"{initial_width}x{initial_height}")
+        self.minsize(460, 380)
         self.events, self.commands, self.decisions = queue.Queue(), queue.Queue(), queue.Queue()
         self.worker = None
         self.thread = None
@@ -665,20 +676,20 @@ class App(tk.Tk):
         self.after(150, self.poll)
 
     def build(self):
-        """Build a resizable layout that keeps controls and results visible."""
-        root = ttk.Frame(self, padding=12)
+        """Build a compact, resizable layout with actions kept above the results list."""
+        root = ttk.Frame(self, padding=10)
         root.pack(fill="both", expand=True)
 
         root.columnconfigure(0, weight=1)
         root.columnconfigure(1, weight=1)
-        root.rowconfigure(6, weight=1)
+        root.rowconfigure(7, weight=1)
 
         ttk.Label(root, text="لینک گروه دیوار").grid(
             row=0, column=0, columnspan=2, sticky="w"
         )
         self.group = tk.StringVar(value=self.config_data["group_url"])
         ttk.Entry(root, textvariable=self.group).grid(
-            row=1, column=0, columnspan=2, sticky="ew", pady=(3, 9)
+            row=1, column=0, columnspan=2, sticky="ew", pady=(3, 7)
         )
 
         ttk.Label(root, text="متن پیام").grid(
@@ -686,40 +697,73 @@ class App(tk.Tk):
         )
         self.message = tk.StringVar(value=self.config_data.get("message", "سلام"))
         ttk.Entry(root, textvariable=self.message).grid(
-            row=3, column=0, columnspan=2, sticky="ew", pady=(3, 9)
+            row=3, column=0, columnspan=2, sticky="ew", pady=(3, 7)
         )
 
-        bar = ttk.Frame(root)
-        bar.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(0, 9))
-        bar.columnconfigure(0, weight=1)
-        bar.columnconfigure(1, weight=1)
-
-        buttons = [
+        action_bar = ttk.Frame(root)
+        action_bar.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(0, 5))
+        action_buttons = [
             ("۱. اجرای Chrome", self.start),
             ("۲. جمع‌آوری آگهی‌ها", self.open_collect_dialog),
             ("بررسی ساختار صفحه", lambda: self.commands.put(("diagnose",))),
             ("توقف", self.stop),
         ]
-        for index, (label, command) in enumerate(buttons):
-            row, column = divmod(index, 2)
-            ttk.Button(bar, text=label, command=command).grid(
-                row=row, column=column, sticky="ew",
-                padx=(0, 5) if column == 0 else (5, 0),
-                pady=3,
-            )
 
-        ttk.Label(root, text="آگهی‌های پیدا شده (برای ارسال تکی، یک آگهی را انتخاب کنید)").grid(
-            row=5, column=0, columnspan=2, sticky="w"
-        )
+        def arrange_actions(event=None):
+            width = event.width if event is not None else action_bar.winfo_width()
+            columns = responsive_column_count(width)
+            for index, (label, command) in enumerate(action_buttons):
+                row, column = divmod(index, columns)
+                button = action_widgets[index]
+                button.grid(
+                    row=row, column=column, sticky="ew",
+                    padx=(0, 4) if column == 0 else (4, 0),
+                    pady=2,
+                )
+            for column in range(2):
+                action_bar.columnconfigure(column, weight=1 if column < columns else 0)
+
+        action_widgets = [
+            ttk.Button(action_bar, text=label, command=command)
+            for label, command in action_buttons
+        ]
+        action_bar.bind("<Configure>", arrange_actions)
+
+        send_bar = ttk.Frame(root)
+        send_bar.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(0, 5))
+        send_widgets = [
+            ttk.Button(send_bar, text="ارسال پیام تکی", command=self.send_selected),
+            ttk.Button(send_bar, text="ارسال پیام گروهی", command=self.send_group),
+        ]
+
+        def arrange_send_actions(event=None):
+            width = event.width if event is not None else send_bar.winfo_width()
+            columns = responsive_column_count(width)
+            for index, button in enumerate(send_widgets):
+                row, column = divmod(index, columns)
+                button.grid(
+                    row=row, column=column, sticky="ew",
+                    padx=(0, 4) if column == 0 else (4, 0),
+                    pady=2,
+                )
+            for column in range(2):
+                send_bar.columnconfigure(column, weight=1 if column < columns else 0)
+
+        send_bar.bind("<Configure>", arrange_send_actions)
+
+        ttk.Label(
+            root,
+            text="آگهی‌های پیدا شده (برای ارسال تکی، یک آگهی را انتخاب کنید)",
+        ).grid(row=6, column=0, columnspan=2, sticky="w")
 
         list_frame = ttk.Frame(root)
-        list_frame.grid(row=6, column=0, columnspan=2, sticky="nsew", pady=4)
+        list_frame.grid(row=7, column=0, columnspan=2, sticky="nsew", pady=3)
         list_frame.columnconfigure(0, weight=1)
         list_frame.rowconfigure(0, weight=1)
 
-        # exportselection=False keeps the selected ad highlighted when another control is clicked.
+        # Keep selection stable when focus moves to an action button.
         self.listbox = tk.Listbox(
-            list_frame, height=10, activestyle="dotbox", exportselection=False
+            list_frame, height=5, activestyle="dotbox", exportselection=False
         )
         self.listbox.grid(row=0, column=0, sticky="nsew")
         list_scrollbar = ttk.Scrollbar(
@@ -728,51 +772,43 @@ class App(tk.Tk):
         list_scrollbar.grid(row=0, column=1, sticky="ns")
         self.listbox.configure(yscrollcommand=list_scrollbar.set)
 
-        # The two send actions intentionally sit directly below the ad list.
-        send_bar = ttk.Frame(root)
-        send_bar.grid(row=7, column=0, columnspan=2, sticky="ew", pady=(2, 6))
-        send_bar.columnconfigure(0, weight=1)
-        send_bar.columnconfigure(1, weight=1)
-        ttk.Button(
-            send_bar, text="ارسال پیام تکی", command=self.send_selected
-        ).grid(row=0, column=0, sticky="ew", padx=(0, 5))
-        ttk.Button(
-            send_bar, text="ارسال پیام گروهی", command=self.send_group
-        ).grid(row=0, column=1, sticky="ew", padx=(5, 0))
-
         self.status = tk.StringVar(value="آماده")
         status_label = ttk.Label(
             root, textvariable=self.status, relief="sunken",
-            padding=8, anchor="w", justify="right",
+            padding=6, anchor="w", justify="right",
         )
         status_label.grid(
-            row=8, column=0, columnspan=2, sticky="ew", pady=(4, 8)
+            row=8, column=0, columnspan=2, sticky="ew", pady=(3, 5)
         )
         status_label.bind(
             "<Configure>",
             lambda event: status_label.configure(
-                wraplength=max(220, event.width - 20)
+                wraplength=max(180, event.width - 16)
             ),
         )
 
         note_label = ttk.Label(
             root,
             text=(
-                "ارسال خودکار فقط برای شناسه‌های آگهیِ واردشده در فهرست رضایت "
-                "انجام می‌شود. کلیک ارسال به‌تنهایی تحویل قطعی پیام را ثابت نمی‌کند."
+                "ارسال خودکار فقط برای شناسه‌های آگهیِ دارای رضایت صریح انجام می‌شود. "
+                "کلیک ارسال به‌تنهایی تحویل قطعی پیام را ثابت نمی‌کند."
             ),
             justify="right",
             anchor="e",
         )
         note_label.grid(
-            row=9, column=0, columnspan=2, sticky="ew", pady=(4, 0)
+            row=9, column=0, columnspan=2, sticky="ew", pady=(2, 0)
         )
         note_label.bind(
             "<Configure>",
             lambda event: note_label.configure(
-                wraplength=max(220, event.width - 20)
+                wraplength=max(180, event.width - 16)
             ),
         )
+
+        # Reflow once Tk has measured the actual client area.
+        self.after_idle(arrange_actions)
+        self.after_idle(arrange_send_actions)
 
     def start(self):
         if self.thread and self.thread.is_alive():
