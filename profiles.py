@@ -54,6 +54,8 @@ class ProfileStore:
         if not isinstance(profiles, list) or not profiles:
             raise ProfileStoreError("حداقل یک پروفایل باید وجود داشته باشد.")
         seen = set()
+        data_paths = set()
+        has_default = False
         for item in profiles:
             if not isinstance(item, dict):
                 raise ProfileStoreError("اطلاعات یکی از پروفایل‌ها نامعتبر است.")
@@ -63,10 +65,25 @@ class ProfileStore:
             if profile_id in seen:
                 raise ProfileStoreError("شناسه پروفایل تکراری است.")
             seen.add(profile_id)
-            self._safe_path(item.get("data_dir", ""))
-            self._safe_path(item.get("config_path", ""))
+            data_path = self._safe_path(item.get("data_dir", ""))
+            config_path = self._safe_path(item.get("config_path", ""))
+            if data_path in data_paths:
+                raise ProfileStoreError("دو پروفایل نمی‌توانند از یک پوشه داده استفاده کنند.")
+            data_paths.add(data_path)
+            if item.get("legacy"):
+                if profile_id != "default" or data_path != self.root:
+                    raise ProfileStoreError("پروفایل قدیمی پیش‌فرض ساختار معتبری ندارد.")
+                if config_path != self.root / "config.json":
+                    raise ProfileStoreError("مسیر تنظیمات پروفایل پیش‌فرض معتبر نیست.")
+                has_default = True
+            else:
+                expected_dir = (self.root / self.PROFILES_DIR / profile_id).resolve()
+                if data_path != expected_dir or config_path != expected_dir / "config.json":
+                    raise ProfileStoreError("مسیرهای داده و تنظیمات باید مختص همان پروفایل باشند.")
             if not isinstance(item.get("name"), str) or not item["name"].strip():
                 raise ProfileStoreError("نام یکی از پروفایل‌ها خالی است.")
+        if not has_default:
+            raise ProfileStoreError("پروفایل پیش‌فرض برای سازگاری با داده‌های قدیمی الزامی است.")
         active = manifest.get("active_profile_id")
         if active not in seen:
             manifest["active_profile_id"] = profiles[0]["id"]
@@ -167,7 +184,7 @@ class ProfileStore:
         profile = self.get_profile(profile_id)
         paths = self._profile_paths(profile)
         paths["config_path"].parent.mkdir(parents=True, exist_ok=True)
-        clean = {k: v for k, v in config.items() if k not in self.RUNTIME_KEYS}
+        clean = {k: v for k, v in config.items() if not k.startswith("_")}
         temporary = paths["config_path"].with_name(paths["config_path"].name + ".tmp")
         temporary.write_text(
             json.dumps(clean, ensure_ascii=False, indent=2),
