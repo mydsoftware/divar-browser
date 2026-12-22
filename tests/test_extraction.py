@@ -6,6 +6,7 @@ from pathlib import Path
 from extraction.detail import parse_detail_payload
 from extraction.listing import normalize_ad_url, normalize_listing_items
 from extraction.repository import DetailRepository
+from filters.engine import collect_matching_ad_items
 
 
 class ListingExtractionTests(unittest.TestCase):
@@ -22,6 +23,9 @@ class ListingExtractionTests(unittest.TestCase):
         self.assertEqual(result[0]["url"], "https://divar.ir/v/one")
         self.assertEqual(result[0]["text"], "آپارتمان دوخوابه")
         self.assertEqual(result[2]["url"], "https://divar.ir/v/فروش-مسکن-زیبا/waqcaTVp")
+        accepted, observed = collect_matching_ad_items(result)
+        self.assertEqual(accepted, ["https://divar.ir/v/one", "https://divar.ir/v/two", "https://divar.ir/v/فروش-مسکن-زیبا/waqcaTVp"])
+        self.assertEqual(observed, 3)
 
     def test_rejects_credentials_nonstandard_ports_and_invalid_paths(self):
         for url in (
