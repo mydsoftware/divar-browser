@@ -360,6 +360,7 @@ class App(tk.Tk):
         if name is None:
             return
         try:
+            self._save_profile_config()
             profile = self.profile_store.create(name)
             self.profile_store.set_active(profile["id"])
             self.active_profile_id = profile["id"]
@@ -546,7 +547,7 @@ class App(tk.Tk):
                 return
 
             self.config_data["max_ads_per_run"] = ad_limit
-            self.profile_store.save_config(self.active_profile_id, self.config_data)
+            self._save_profile_config()
             self.controller.command("collect", ad_limit)
             self.status.set(f"در حال استخراج حداکثر {ad_limit} آگهی...")
             dialog.destroy()
