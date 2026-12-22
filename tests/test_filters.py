@@ -7,6 +7,7 @@ from filters.engine import collect_matching_ad_items, matches_keywords
 from filters.repository import FilterRepository
 from filters.spec import normalize_filter_spec, validate_search_url
 from browser.worker import BrowserWorker
+from filters.ui import FilterManagerDialog
 
 
 def sample_filter(name="فروش آپارتمان", **overrides):
@@ -138,6 +139,10 @@ class FilterWorkerIntegrationTests(unittest.TestCase):
             worker.collect(1)
             second_ads = next(value for kind, value in list(events.queue) if kind == "ads")
             self.assertEqual(second_ads, ["https://divar.ir/v/manual"])
+
+    def test_filter_dialog_module_imports_without_creating_a_window(self):
+        self.assertTrue(callable(FilterManagerDialog))
+
 
 class FilterRepositoryTests(unittest.TestCase):
     def test_filters_persist_update_copy_delete_and_run_snapshot_survives(self):
