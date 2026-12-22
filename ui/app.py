@@ -10,6 +10,8 @@ from core.controller import ApplicationController
 from core.ads import parse_collection_limit, responsive_column_count
 from core.settings import DEFAULT_CONFIG
 from categories import list_categories, list_subcategories, get_fields, normalize_filter_values
+from filters import FilterRepository, normalize_filter_spec
+from filters.ui import FilterManagerDialog
 from messaging.consent import create_authorized_from_extracted
 from profiles import ProfileStore
 
@@ -46,6 +48,9 @@ class App(tk.Tk):
         self._category_field_option_maps = {}
         self._rendered_category_id = None
         self._rendered_subcategory_id = None
+        self._active_run_id = None
+        self._active_run_db_path = None
+        self._collection_pending = False
         self.build()
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.after(150, self.poll)
@@ -106,6 +111,10 @@ class App(tk.Tk):
             text="این ویژگی‌ها در تنظیمات همین پروفایل ذخیره می‌شوند؛ اتصال آن‌ها به فیلتر جست‌وجوی دیوار در فاز بعد انجام می‌شود.",
             wraplength=850, justify="right",
         ).grid(row=2, column=0, columnspan=2, sticky="ew", pady=(5, 0))
+        ttk.Button(
+            category_frame, text="مدیریت فیلترهای ذخیره‌شده",
+            command=self.open_filter_manager,
+        ).grid(row=3, column=0, columnspan=2, sticky="e", pady=(6, 0))
         self.refresh_category_controls()
 
         ttk.Label(root, text="متن پیام").grid(
@@ -493,6 +502,64 @@ class App(tk.Tk):
         self.controller.command("process")
         self.status.set("ارسال گروهی در صف پردازش قرار گرفت...")
 
+    def open_filter_manager(self):
+        repository = FilterRepository(self.config_data["_db_path"])
+        FilterManagerDialog(self, repository, self.run_saved_filter)
+
+    def run_saved_filter(self, filter_data):
+        if not self._worker_ready():
+            return False
+        if self._collection_pending or self._active_run_id or getattr(self.worker, "collecting", False):
+            messagebox.showwarning(
+                "عملیات فعال است",
+                "تا پایان جمع‌آوری یا اجرای فیلتر فعلی، فیلتر دیگری اجرا نمی‌شود.",
+                parent=self,
+            )
+            return False
+        try:
+            spec = normalize_filter_spec(filter_data)
+            self._save_profile_config()
+            self.config_data["group_url"] = spec["search_url"]
+            self.config_data["max_ads_per_run"] = spec["target_count"]
+            self.config_data["category_id"] = spec["category_id"]
+            self.config_data["subcategory_id"] = spec["subcategory_id"]
+            filter_sets = dict(self.config_data.get("category_filter_sets", {}))
+            filter_sets[spec["category_id"]] = dict(spec["category_fields"])
+            self.config_data["category_filter_sets"] = filter_sets
+            self.group.set(spec["search_url"])
+            self.refresh_category_controls()
+            self._save_profile_config()
+            repository = FilterRepository(self.config_data["_db_path"])
+            run_id = repository.start_run(filter_data.get("id"), spec)
+        except (ValueError, KeyError) as exc:
+            messagebox.showerror("فیلتر نامعتبر", str(exc), parent=self)
+            return False
+        except Exception as exc:
+            messagebox.showerror("اجرای فیلتر", f"ثبت اجرای فیلتر ناموفق بود: {exc}", parent=self)
+            return False
+        self._active_run_id = run_id
+        self._active_run_db_path = self.config_data["_db_path"]
+        self._collection_pending = True
+        self.ads = []
+        self.worker.ads = []
+        self.listbox.delete(0, tk.END)
+        self.controller.command("run_filter", spec)
+        self.status.set(f"فیلتر «{spec['name']}» برای {spec['target_count']} آگهی در صف اجرا قرار گرفت.")
+        return True
+
+    def _finish_active_run(self, status, result_count=0, reason=""):
+        if not self._active_run_id or not self._active_run_db_path:
+            return
+        try:
+            FilterRepository(self._active_run_db_path).finish_run(
+                self._active_run_id, status, result_count, reason
+            )
+        except Exception as exc:
+            self.status.set(f"ثبت نتیجه اجرای فیلتر ناموفق بود: {exc}")
+        finally:
+            self._active_run_id = None
+            self._active_run_db_path = None
+
     def open_collect_dialog(self):
         if not self.thread or not self.thread.is_alive():
             messagebox.showwarning(
@@ -548,6 +615,10 @@ class App(tk.Tk):
 
             self.config_data["max_ads_per_run"] = ad_limit
             self._save_profile_config()
+            if self._collection_pending or getattr(self.worker, "collecting", False):
+                messagebox.showwarning("عملیات فعال است", "جمع‌آوری دیگری در حال اجراست.", parent=dialog)
+                return
+            self._collection_pending = True
             self.controller.command("collect", ad_limit)
             self.status.set(f"در حال استخراج حداکثر {ad_limit} آگهی...")
             dialog.destroy()
@@ -564,6 +635,18 @@ class App(tk.Tk):
         entry.bind("<Return>", lambda _event: begin_collection())
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
 
+    def _extracted_result_count(self):
+        if not getattr(self.worker, "collecting", False):
+            return len(getattr(self.worker, "ads", self.ads))
+        path = self.config_data.get("_extracted_ids_file")
+        try:
+            return len([
+                line for line in Path(path).read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]) if path else len(self.ads)
+        except (OSError, UnicodeError):
+            return len(self.ads)
+
     def stop(self):
         self.controller.stop()
         self.worker = self.controller.worker
@@ -575,6 +658,11 @@ class App(tk.Tk):
             while True:
                 kind, value = self.events.get_nowait()
                 if kind in ("status", "progress"):
+                    if kind == "status" and value == "برنامه متوقف شد.":
+                        self._collection_pending = False
+                        self._finish_active_run(
+                            "stopped", self._extracted_result_count(), "worker_stopped"
+                        )
                     self.status.set(value)
                 elif kind == "ads":
                     self.ads = value
@@ -585,6 +673,8 @@ class App(tk.Tk):
                     self.status.set(f"گزارش ساختار صفحه ذخیره شد: {value}")
                     messagebox.showinfo("گزارش آماده شد", f"گزارش ساختار صفحه ذخیره شد:\n{value}")
                 elif kind == "collection_complete":
+                    self._collection_pending = False
+                    self._finish_active_run("completed", value)
                     if value < 1:
                         self.status.set("هیچ آگهی‌ای استخراج نشد؛ فایل رضایت ساخته نشد.")
                     else:
@@ -613,9 +703,15 @@ class App(tk.Tk):
                             )
                         else:
                             self.status.set("تأیید نشد؛ فایل رضایت ساخته نشد و ارسال مجاز نیست.")
+                elif kind == "collection_stopped":
+                    self._collection_pending = False
+                    status = "rate_limited" if value == "http_429" else "stopped"
+                    self._finish_active_run(status, len(self.ads), value)
                 elif kind == "finished":
                     self.status.set(value)
                 elif kind == "error":
+                    self._collection_pending = False
+                    self._finish_active_run("failed", len(self.ads), value)
                     self.status.set(value)
                     messagebox.showerror("خطا", value)
         except queue.Empty:
@@ -626,7 +722,13 @@ class App(tk.Tk):
         if self.thread and self.thread.is_alive():
             if not messagebox.askyesno("خروج", "عملیات متوقف و برنامه بسته شود؟"):
                 return
+            self._finish_active_run(
+                "stopped", self._extracted_result_count(), "application_closed"
+            )
             self.stop()
             self.after(1000, self.destroy)
         else:
+            self._finish_active_run(
+                "stopped", self._extracted_result_count(), "application_closed"
+            )
             self.destroy()
