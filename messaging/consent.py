@@ -4,6 +4,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from core.ads import identifier, valid_ad
+
 AD_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
 AD_IDS_FILE = Path("extracted_ad_ids.txt")
 AUTHORIZED_AD_IDS_FILE = Path("authorized_ad_ids.txt")
