@@ -7,6 +7,12 @@ from urllib.parse import urlparse
 from categories import normalize_filter_values, validate_category_selection
 
 
+def _term_key(value):
+    return " ".join(
+        str(value).casefold().replace("ي", "ی").replace("ك", "ک").replace("\u200c", " ").split()
+    )
+
+
 def _terms(value, label):
     if isinstance(value, str):
         raw = value.replace("،", "\n").replace(",", "\n").splitlines()
@@ -21,7 +27,7 @@ def _terms(value, label):
             continue
         if len(term) > 60:
             raise ValueError(f"{label}: هر عبارت حداکثر ۶۰ نویسه باشد.")
-        key = term.casefold()
+        key = _term_key(term)
         if key not in seen:
             seen.add(key)
             result.append(term)
@@ -71,7 +77,7 @@ def normalize_filter_spec(data):
     )
     include = _terms(data.get("include_keywords", []), "واژه‌های شامل")
     exclude = _terms(data.get("exclude_keywords", []), "واژه‌های مستثنا")
-    overlap = {term.casefold() for term in include} & {term.casefold() for term in exclude}
+    overlap = {_term_key(term) for term in include} & {_term_key(term) for term in exclude}
     if overlap:
         raise ValueError("یک عبارت نمی‌تواند هم‌زمان در فهرست شامل و مستثنا باشد.")
     return {
