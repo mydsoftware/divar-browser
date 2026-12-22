@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import threading
 
+from core.events import WorkerDecision
+
 
 class TaskManager:
     """Owns at most one worker thread and provides deterministic stop semantics."""
@@ -38,7 +40,7 @@ class TaskManager:
         if self.worker is None:
             return False
         self.worker.stop_event.set()
-        self.decisions.put(("stop",))
+        self.decisions.put(WorkerDecision("stop"))
         return True
 
     def join(self, timeout=None):
