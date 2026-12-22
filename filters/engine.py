@@ -5,7 +5,9 @@ from urllib.parse import urlparse
 
 
 def normalize_text(value):
-    return " ".join(str(value or "").casefold().split())
+    text = str(value or "").casefold()
+    text = text.replace("ي", "ی").replace("ك", "ک").replace("\u200c", " ")
+    return " ".join(text.split())
 
 
 def matches_keywords(text, include_keywords=(), exclude_keywords=()):
