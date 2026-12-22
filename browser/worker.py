@@ -202,8 +202,10 @@ class BrowserWorker:
                     break
 
                 state = self._read_listing_state()
-                items = state.get("items")
-                if items is None:
+                items = state.get("items") or []
+                # Some page states or compatible collectors may expose links before
+                # card metadata. Never discard valid hrefs merely because items is empty.
+                if not items:
                     items = state.get("links", [])
                 items = normalize_listing_items(items)
                 matching, observed = collect_matching_ad_items(
@@ -359,10 +361,38 @@ class BrowserWorker:
                     ...describe(el),
                     href: el.tagName === 'A' ? el.getAttribute('href') || '' : ''
                 }));
+                const anchors = Array.from(document.querySelectorAll('a[href*="/v/"]'));
+                const listingLinks = anchors.map((a) => ({
+                    href: a.href,
+                    text: (a.innerText || '').trim().replace(/\\s+/g, ' ').slice(0, 240),
+                    visible: visible(a)
+                }));
+                const scrollables = [document.scrollingElement, ...document.querySelectorAll('*')]
+                    .filter((el) => el && el.clientHeight > 0 &&
+                        el.scrollHeight > el.clientHeight + 40 &&
+                        (el === document.scrollingElement ||
+                         ['auto', 'scroll', 'overlay'].includes(getComputedStyle(el).overflowY)))
+                    .slice(0, 20)
+                    .map((el) => ({
+                        tag: el.tagName.toLowerCase(),
+                        id: el.id || '',
+                        className: (typeof el.className === 'string' ? el.className : '').slice(0, 160),
+                        scrollTop: el.scrollTop,
+                        scrollHeight: el.scrollHeight,
+                        clientHeight: el.clientHeight,
+                        listingLinkCount: el.querySelectorAll('a[href*="/v/"]').length
+                    }));
                 return {
                     url: location.href,
                     title: document.title,
                     capturedAt: new Date().toISOString(),
+                    listingState: {
+                        anchorCount: anchors.length,
+                        uniqueHrefCount: new Set(listingLinks.map((item) => item.href.split('?')[0])).size,
+                        visibleAnchorCount: listingLinks.filter((item) => item.visible).length,
+                        sampleLinks: listingLinks.slice(0, 30),
+                        scrollables
+                    },
                     controls
                 };
             }""")
