@@ -19,7 +19,9 @@ DETAIL_PAYLOAD_JS = r"""() => {
   const pairs = [];
   const addPair = (label, value) => {
     label = clean(label, 100); value = clean(value, 500);
-    if (label && value && !pairs.some((x) => x.label === label && x.value === value)) pairs.push({label, value});
+    // Ignore UI prompts/questions (for example, photo-confirmation controls); they are not ad attributes.
+    if (!label || !value || /[؟?]$/.test(label) || /تصویرها? برای همین ملک است/.test(label)) return;
+    if (!pairs.some((x) => x.label === label && x.value === value)) pairs.push({label, value});
   };
   // Pair only semantically matching definition-list nodes. Adjacent dt nodes
   // are often separate labels in Divar's layout and must never become values.
@@ -29,9 +31,10 @@ DETAIL_PAYLOAD_JS = r"""() => {
   }
   // Divar groups several labels in one heading row and their values in the
   // immediately following data row. Pair cells by column, never by row text.
-  for (const heading of document.querySelectorAll('tr.kt-group-row__heading')) {
-    const data = heading.nextElementSibling;
-    if (!data || !data.matches('tr.kt-group-row__data-row')) continue;
+  for (const table of document.querySelectorAll('table.kt-group-row')) {
+    const heading = table.querySelector('tr.kt-group-row__heading');
+    const data = table.querySelector('tr.kt-group-row__data-row');
+    if (!heading || !data) continue;
     const labels = Array.from(heading.querySelectorAll(':scope > th'))
       .map((cell) => clean(cell.innerText, 100));
     const values = Array.from(data.querySelectorAll(':scope > td'))
@@ -76,10 +79,19 @@ DETAIL_PAYLOAD_JS = r"""() => {
       .find((item) => clean(item.querySelector('.kt-unexpandable-row__title')?.innerText, 100) === label);
     return row ? clean(row.querySelector('.kt-unexpandable-row__value')?.innerText, 200) : '';
   };
+  const isLikelyAdImage = (src) => {
+    try {
+      const parsed = new URL(src, location.href);
+      if (!['https:', 'http:'].includes(parsed.protocol)) return false;
+      if (parsed.hostname === 'mapimage.divarcdn.com') return false;
+      if (/\/web-assets\/publics?\//.test(parsed.pathname)) return false;
+      return true;
+    } catch (_) { return false; }
+  };
   const images = Array.from(document.images).map((img) => img.currentSrc || img.src || '')
-    .filter((src) => src.startsWith('https://') || src.startsWith('http://'));
+    .filter(isLikelyAdImage);
   const ogImage = meta('meta[property="og:image"]');
-  if (ogImage) images.unshift(ogImage);
+  if (ogImage && isLikelyAdImage(ogImage)) images.unshift(ogImage);
   return {
     url: location.href,
     title: clean(document.querySelector('h1')?.innerText) || meta('meta[property="og:title"]') || meta('meta[name="twitter:title"]') || clean(document.title, 500),
@@ -165,9 +177,17 @@ def parse_detail_payload(payload, expected_url=None):
         elif isinstance(value, list):
             images.extend(v for v in value if isinstance(v, str))
     images.extend(v for v in payload.get("imageUrls", []) if isinstance(v, str))
-    image_urls = list(dict.fromkeys(
-        value for value in images if value.startswith(("https://", "http://"))
-    ))[:40]
+    def is_likely_ad_image(value):
+        from urllib.parse import urlparse
+        parsed = urlparse(value)
+        if parsed.scheme not in ("https", "http") or not parsed.netloc:
+            return False
+        if parsed.hostname == "mapimage.divarcdn.com":
+            return False
+        if "/web-assets/publics/" in parsed.path or "/publics/" in parsed.path:
+            return False
+        return True
+    image_urls = list(dict.fromkeys(value for value in images if is_likely_ad_image(value)))[:40]
 
     attrs = payload.get("attributes") if isinstance(payload.get("attributes"), list) else []
     attributes = []
@@ -185,6 +205,13 @@ def parse_detail_payload(payload, expected_url=None):
     if page_title in ("سایت دیوار", "Divar", "Divar | دیوار"):
         page_title = ""
 
+    warnings = []
+    for field, label in ((page_title, "عنوان"), (_first(payload.get("price"), offers.get("price"), offers.get("lowPrice")), "قیمت"), (_first(payload.get("location"), location), "موقعیت مکانی")):
+        if not field:
+            warnings.append(f"{label} از DOM یا متادیتای قابل دسترس استخراج نشد.")
+    if not attributes:
+        warnings.append("ویژگی‌های آگهی از DOM یا متادیتای قابل دسترس استخراج نشدند.")
+
     return {
         "ad_id": url.rsplit("/", 1)[-1],
         "url": url,
@@ -200,9 +227,7 @@ def parse_detail_payload(payload, expected_url=None):
             str(node.get("@type")) for node in objects if node.get("@type")
         }),
         "extracted_at": datetime.now(timezone.utc).isoformat(),
-        "warnings": [
-            "فیلدهای خالی در DOM یا متادیتای قابل دسترس صفحه پیدا نشدند؛ مقدار حدس زده نشده است."
-        ],
+        "warnings": warnings,
     }
 
 
