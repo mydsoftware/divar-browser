@@ -139,12 +139,18 @@ class ProfileStore:
                     pass
         else:
             chrome_relative = "chrome_profile"
-        chrome_relative_path = Path(chrome_relative)
-        if chrome_relative_path.is_absolute() or ".." in chrome_relative_path.parts:
+        if not isinstance(chrome_relative, str) or not chrome_relative.strip():
             raise ProfileStoreError("مسیر نشست Chrome نامعتبر است.")
-        chrome_path = (data_dir / chrome_relative_path).resolve()
-        if chrome_path != data_dir and data_dir not in chrome_path.parents:
-            raise ProfileStoreError("مسیر نشست Chrome از پوشه پروفایل خارج می‌شود.")
+        chrome_relative_path = Path(chrome_relative)
+        if profile.get("legacy") and chrome_relative_path.is_absolute():
+            # Preserve a custom absolute path already used by the legacy installation.
+            chrome_path = chrome_relative_path.resolve()
+        else:
+            if chrome_relative_path.is_absolute() or ".." in chrome_relative_path.parts:
+                raise ProfileStoreError("مسیر نشست Chrome نامعتبر است.")
+            chrome_path = (data_dir / chrome_relative_path).resolve()
+            if chrome_path != data_dir and data_dir not in chrome_path.parents:
+                raise ProfileStoreError("مسیر نشست Chrome از پوشه پروفایل خارج می‌شود.")
         return {
             "data_dir": data_dir,
             "config_path": config_path,
@@ -213,8 +219,15 @@ class ProfileStore:
             "legacy": False,
         }
         self._manifest["profiles"].append(profile)
-        self._write_manifest()
-        self.save_config(profile_id, self.defaults)
+        try:
+            self.save_config(profile_id, self.defaults)
+            self._write_manifest()
+        except Exception:
+            self._manifest["profiles"] = [
+                item for item in self._manifest["profiles"] if item["id"] != profile_id
+            ]
+            shutil.rmtree(data_path, ignore_errors=True)
+            raise
         return dict(profile)
 
     def rename(self, profile_id, name):
