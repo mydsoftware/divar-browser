@@ -15,6 +15,7 @@ class ListingExtractionTests(unittest.TestCase):
             {"url": "https://divar.ir/v/one?ref=home", "text": "  آپارتمان   دوخوابه "},
             {"href": "https://www.divar.ir/v/one#details", "text": "duplicate"},
             "https://divar.ir/v/two",
+            {"url": "https://divar.ir/v/فروش-مسکن-زیبا/waqcaTVp", "text": "آگهی واقعی با مسیر جدید"},
             "https://example.com/v/no",
             "https://divar.ir/s/dezful",
         ]
