@@ -43,6 +43,11 @@ from filters.spec import normalize_filter_spec
 ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "divar_assistant.db"
 
+# Saved-filter scans stay bounded when a virtualized listing keeps growing.
+FILTER_MAX_SCROLLS = 12
+FILTER_MAX_NO_GROWTH = 2
+FILTER_WAIT_FOR_CONTENT_MS = 1200
+
 class BrowserWorker:
     def __init__(self, events, commands, decisions, config):
         self.events, self.commands, self.decisions, self.config = events, commands, decisions, config
@@ -160,9 +165,15 @@ class BrowserWorker:
                 if requested_limit is not None
                 else self.config.get("max_ads_per_run", 10)
             )
-            max_scrolls = max(1, min(500, int(self.config.get("max_scrolls", 100))))
+            configured_max_scrolls = max(1, min(500, int(self.config.get("max_scrolls", 100))))
+            is_filter_run = bool(active_filter)
+            max_scrolls = (
+                min(configured_max_scrolls, FILTER_MAX_SCROLLS)
+                if is_filter_run else configured_max_scrolls
+            )
             self.config["max_ads_per_run"] = limit
-            self.config["max_scrolls"] = max_scrolls
+            # Preserve the user's normal-collection setting; the filter cap is runtime-only.
+            self.config["max_scrolls"] = configured_max_scrolls
             write_config(self.config, self.config.get("_config_path"))
             if self.rate_limited.is_set():
                 self.emit("status", "دیوار پاسخ HTTP 429 داده است؛ برای رعایت محدودیت، استخراج متوقف شد.")
@@ -203,9 +214,12 @@ class BrowserWorker:
                 elif grew or not state.get("atBottom"):
                     bottom_no_growth = 0
 
-                if should_finish_collection(
-                    len(found), limit, bool(state.get("atBottom")),
-                    no_growth, bottom_no_growth
+                if (
+                    (is_filter_run and no_growth >= FILTER_MAX_NO_GROWTH)
+                    or should_finish_collection(
+                        len(found), limit, bool(state.get("atBottom")),
+                        no_growth, bottom_no_growth
+                    )
                 ):
                     break
 
@@ -219,7 +233,9 @@ class BrowserWorker:
                     self.page.wait_for_function(
                         _WAIT_FOR_NEW_LINK_JS,
                         arg=list(seen),
-                        timeout=2200,
+                        timeout=(
+                            FILTER_WAIT_FOR_CONTENT_MS if is_filter_run else 2200
+                        ),
                     )
                 except PlaywrightTimeoutError:
                     pass
