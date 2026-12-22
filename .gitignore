@@ -5,3 +5,11 @@ chrome_profile/
 divar_assistant.db
 .pytest_cache/
 authorized_ad_ids.txt
+
+# User-specific profile data and local runtime artifacts
+user_data/
+profiles.json
+profiles.json.tmp
+extracted_ad_ids.txt
+extracted_ad_ids.txt.tmp
+diagnostics/
