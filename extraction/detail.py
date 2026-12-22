@@ -173,10 +173,13 @@ def parse_detail_payload(payload, expected_url=None):
     attributes = []
     for item in attrs:
         if isinstance(item, dict) and item.get("label") and item.get("value"):
-            attributes.append({
+            attribute = {
                 "label": str(item["label"])[:100],
                 "value": str(item["value"])[:500],
-            })
+            }
+            if item.get("icon"):
+                attribute["icon"] = str(item["icon"])[:100]
+            attributes.append(attribute)
 
     page_title = str(payload.get("title") or "").strip()
     if page_title in ("سایت دیوار", "Divar", "Divar | دیوار"):
@@ -188,8 +191,9 @@ def parse_detail_payload(payload, expected_url=None):
         "title": _first(page_title, schema.get("name"), schema.get("headline")),
         "description": _first(payload.get("description"), schema.get("description")),
         "price": _first(payload.get("price"), offers.get("price"), offers.get("lowPrice")),
+        "price_per_meter": _first(payload.get("pricePerMeter")),
         "currency": _first(payload.get("currency"), offers.get("priceCurrency")),
-        "location": _first(location, payload.get("location")),
+        "location": _first(payload.get("location"), location),
         "attributes": attributes,
         "image_urls": image_urls,
         "schema_types": sorted({
