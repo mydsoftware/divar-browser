@@ -69,6 +69,10 @@ class KeywordFilterTests(unittest.TestCase):
         self.assertFalse(matches_keywords("پارکینگ قولنامه‌ای", ["پارکینگ"], ["قولنامه"]))
         self.assertTrue(matches_keywords("آپارتمان سنددار", [], ["قولنامه"]))
 
+    def test_keyword_matching_normalizes_arabic_yah_kaf_and_zwnj(self):
+        self.assertTrue(matches_keywords("آپارتمان دارای پارکينگ", ["پارکینگ"], []))
+        self.assertTrue(matches_keywords("قولنامه ای", [], ["قولنامه‌ای"]))
+
     def test_collection_counts_observed_rejected_cards_for_scroll_progress(self):
         seen = set()
         items = [
