@@ -85,7 +85,16 @@ def parse_detail_payload(payload, expected_url=None):
     for node in payload.get("jsonLd") or []:
         objects.extend(_walk_jsonld(node))
     schema = next(
-        (node for node in objects if any(key in node for key in ("name", "headline", "offers", "description"))),
+        (
+            node for node in objects
+            if any(
+                kind in (
+                    node.get("@type") if isinstance(node.get("@type"), list)
+                    else [node.get("@type")]
+                )
+                for kind in ("Apartment", "Product", "RealEstateListing", "Offer")
+            )
+        ),
         {},
     )
     offers = schema.get("offers", {})
