@@ -101,7 +101,7 @@
 ## اجرای تست‌های واحد
 پس از نصب وابستگی‌ها:
 ```bash
-python -m compileall -q main.py profiles.py categories core messaging database browser ui tests
+python -m compileall -q main.py profiles.py categories filters core messaging database browser ui tests
 python -m unittest discover -s tests -v
 ```
 
