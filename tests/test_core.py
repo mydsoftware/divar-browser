@@ -50,6 +50,17 @@ class DivarDomSelectorTests(unittest.TestCase):
         self.assertEqual(main.SEND_BUTTON_NAME, "ارسال پیام")
 
 
+class ResponsiveLayoutTests(unittest.TestCase):
+    def test_responsive_column_count_switches_at_narrow_width(self):
+        self.assertEqual(main.responsive_column_count(619), 1)
+        self.assertEqual(main.responsive_column_count(620), 2)
+        self.assertEqual(main.responsive_column_count(900), 2)
+
+    def test_responsive_column_count_supports_custom_breakpoint(self):
+        self.assertEqual(main.responsive_column_count(499, breakpoint=500), 1)
+        self.assertEqual(main.responsive_column_count(500, breakpoint=500), 2)
+
+
 class CollectionLimitTests(unittest.TestCase):
     def test_parser_accepts_targets_above_nine_without_an_artificial_cap(self):
         for value in ("10", "20", "50", "500"):
