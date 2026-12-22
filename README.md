@@ -98,7 +98,7 @@ python -m unittest discover -s tests -v
 ## معماری ماژولار
 
 کد به‌صورت مرحله‌ای به بسته‌های مستقل منتقل شده است:
-- `core/`: تنظیمات و قواعد دامنه آگهی/جمع‌آوری
+- `core/`: تنظیمات، قواعد دامنه، Application Controller، Task Manager و قراردادهای تایپ‌شده رویداد/فرمان
 - `browser/`: اسکریپت‌های DOM و چرخه‌عمر Browser Worker
 - `database/`: Repository تاریخچه SQLite
 - `messaging/`: رضایت، allowlist و قراردادهای انتخابگر چت
