@@ -37,6 +37,8 @@ from browser.dom import (
     _SCROLL_LISTING_JS,
     _WAIT_FOR_NEW_LINK_JS,
 )
+from filters.engine import collect_matching_ad_items
+from filters.spec import normalize_filter_spec
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "divar_assistant.db"
@@ -82,6 +84,25 @@ class BrowserWorker:
                     elif cmd[0] == "collect":
                         requested_limit = cmd[1] if len(cmd) > 1 else None
                         self.collect(requested_limit)
+                    elif cmd[0] == "run_filter":
+                        try:
+                            spec = normalize_filter_spec(cmd[1])
+                            if self.rate_limited.is_set():
+                                self.emit("collection_stopped", "http_429")
+                                continue
+                            self.config["group_url"] = spec["search_url"]
+                            self.config["max_ads_per_run"] = spec["target_count"]
+                            self.config["_active_filter_spec"] = spec
+                            self.emit("status", f"در حال باز کردن جست‌وجوی «{spec['name']}»...")
+                            self.page.goto(
+                                spec["search_url"], wait_until="domcontentloaded", timeout=60000
+                            )
+                            if self.rate_limited.is_set():
+                                self.emit("collection_stopped", "http_429")
+                            elif not self.stop_event.is_set():
+                                self.collect(spec["target_count"])
+                        except (ValueError, KeyError) as exc:
+                            self.emit("error", f"فیلتر اجرا نشد: {exc}")
                     elif cmd[0] == "process":
                         if not self.processing:
                             self.processing = True
@@ -137,8 +158,12 @@ class BrowserWorker:
             write_config(self.config, self.config.get("_config_path"))
             if self.rate_limited.is_set():
                 self.emit("status", "دیوار پاسخ HTTP 429 داده است؛ برای رعایت محدودیت، استخراج متوقف شد.")
+                self.emit("collection_stopped", "http_429")
                 return
 
+            active_filter = self.config.pop("_active_filter_spec", {}) or {}
+            include_keywords = active_filter.get("include_keywords", [])
+            exclude_keywords = active_filter.get("exclude_keywords", [])
             self.emit("status", "در حال پیمایش فهرست آگهی‌ها...")
             no_growth = 0
             bottom_no_growth = 0
@@ -154,10 +179,15 @@ class BrowserWorker:
                     break
 
                 state = self._read_listing_state()
-                links = state.get("links", [])
-                before = len(found)
-                found.extend(collect_unique_ad_urls(links, seen, limit - len(found)))
-                grew = len(found) > before
+                items = state.get("items")
+                if items is None:
+                    items = state.get("links", [])
+                matching, observed = collect_matching_ad_items(
+                    items, seen, limit - len(found),
+                    include_keywords, exclude_keywords,
+                )
+                found.extend(matching)
+                grew = observed > 0
                 save_extracted_ad_ids(found, self.config.get("_extracted_ids_file"))
 
                 no_growth = 0 if grew else no_growth + 1
