@@ -133,10 +133,14 @@ def parse_detail_payload(payload, expected_url=None):
                 "value": str(item["value"])[:500],
             })
 
+    page_title = str(payload.get("title") or "").strip()
+    if page_title in ("سایت دیوار", "Divar", "Divar | دیوار"):
+        page_title = ""
+
     return {
         "ad_id": url.rsplit("/", 1)[-1],
         "url": url,
-        "title": _first(payload.get("title"), schema.get("name"), schema.get("headline")),
+        "title": _first(page_title, schema.get("name"), schema.get("headline")),
         "description": _first(payload.get("description"), schema.get("description")),
         "price": _first(payload.get("price"), offers.get("price"), offers.get("lowPrice")),
         "currency": _first(payload.get("currency"), offers.get("priceCurrency")),
