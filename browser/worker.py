@@ -1,0 +1,417 @@
+"""Background browser workflow. No UI or SQLite details leak into Tkinter."""
+from __future__ import annotations
+
+import json
+import queue
+import threading
+import time
+from datetime import datetime
+from pathlib import Path
+
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
+
+from core.ads import (
+    collect_unique_ad_urls,
+    identifier,
+    is_divar_rate_limit_response,
+    parse_collection_limit,
+    should_finish_collection,
+    valid_ad,
+)
+from core.settings import write_config
+from database.history import HistoryRepository as History
+from messaging.consent import (
+    clear_authorized_ad_ids,
+    is_authorized_ad,
+    save_extracted_ad_ids,
+)
+from messaging.selectors import (
+    CHAT_BUTTON_NAME,
+    CHAT_URL_PATTERN,
+    MESSAGE_COMPOSER_SELECTOR,
+    SEND_BUTTON_NAME,
+)
+from browser.dom import (
+    _LISTING_STATE_JS,
+    _SCROLL_LISTING_JS,
+    _WAIT_FOR_NEW_LINK_JS,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+DB = ROOT / "divar_assistant.db"
+
+class BrowserWorker:
+    def __init__(self, events, commands, decisions, config):
+        self.events, self.commands, self.decisions, self.config = events, commands, decisions, config
+        self.stop_event = threading.Event()
+        self.page = None
+        self.ads = []
+        self.history = None
+        self.processing = False
+        self.rate_limited = threading.Event()
+
+    def emit(self, kind, value=None):
+        self.events.put((kind, value))
+
+    def run(self):
+        try:
+            # SQLite connection must be created, used, and closed in this worker thread.
+            self.history = History(self.config.get("_db_path", DB))
+            profile = Path(
+                self.config.get("_profile_dir")
+                or ROOT / self.config.get("profile_dir", "chrome_profile")
+            )
+            profile.mkdir(parents=True, exist_ok=True)
+            with sync_playwright() as p:
+                context = p.chromium.launch_persistent_context(
+                    user_data_dir=str(profile), channel="chrome", headless=False,
+                    viewport={"width": 1365, "height": 900}, args=["--start-maximized"])
+                self.page = context.pages[0] if context.pages else context.new_page()
+                self.page.on("response", self._on_response)
+                self.page.goto(self.config["group_url"], wait_until="domcontentloaded", timeout=60000)
+                self.emit("status", "Chrome باز شد. در صورت نیاز وارد دیوار شوید؛ سپس جمع‌آوری آگهی‌ها را بزنید.")
+                while not self.stop_event.is_set():
+                    try:
+                        cmd = self.commands.get(timeout=0.25)
+                    except queue.Empty:
+                        continue
+
+                    if cmd[0] == "diagnose":
+                        self.inspect_dom()
+                    elif cmd[0] == "collect":
+                        requested_limit = cmd[1] if len(cmd) > 1 else None
+                        self.collect(requested_limit)
+                    elif cmd[0] == "process":
+                        if not self.processing:
+                            self.processing = True
+                            try:
+                                self.process_all()
+                            finally:
+                                self.processing = False
+                    elif cmd[0] == "process_one":
+                        if not self.processing:
+                            self.processing = True
+                            try:
+                                self.process_one(cmd[1])
+                            finally:
+                                self.processing = False
+                    elif cmd[0] == "stop":
+                        self.stop_event.set()
+                context.close()
+        except Exception as exc:
+            self.emit("error", str(exc))
+        finally:
+            if self.history is not None:
+                self.history.close()
+                self.history = None
+            self.emit("status", "برنامه متوقف شد.")
+
+    def _on_response(self, response):
+        if is_divar_rate_limit_response(response):
+            self.rate_limited.set()
+
+    def _read_listing_state(self):
+        return self.page.evaluate(_LISTING_STATE_JS)
+
+    def _scroll_listing(self):
+        return self.page.evaluate(_SCROLL_LISTING_JS)
+
+    def collect(self, requested_limit=None):
+        seen, found = set(), []
+        try:
+            clear_authorized_ad_ids(self.config.get("_authorized_ad_ids_file"))
+        except RuntimeError as exc:
+            self.emit("error", str(exc))
+            return
+        save_extracted_ad_ids(found, self.config.get("_extracted_ids_file"))
+        try:
+            limit = parse_collection_limit(
+                requested_limit
+                if requested_limit is not None
+                else self.config.get("max_ads_per_run", 10)
+            )
+            max_scrolls = max(1, min(500, int(self.config.get("max_scrolls", 100))))
+            self.config["max_ads_per_run"] = limit
+            self.config["max_scrolls"] = max_scrolls
+            write_config(self.config, self.config.get("_config_path"))
+            if self.rate_limited.is_set():
+                self.emit("status", "دیوار پاسخ HTTP 429 داده است؛ برای رعایت محدودیت، استخراج متوقف شد.")
+                return
+
+            self.emit("status", "در حال پیمایش فهرست آگهی‌ها...")
+            no_growth = 0
+            bottom_no_growth = 0
+            stopped_by_user = False
+            stopped_by_rate_limit = False
+
+            for _ in range(max_scrolls):
+                if self.stop_event.is_set():
+                    stopped_by_user = True
+                    break
+                if self.rate_limited.is_set():
+                    stopped_by_rate_limit = True
+                    break
+
+                state = self._read_listing_state()
+                links = state.get("links", [])
+                before = len(found)
+                found.extend(collect_unique_ad_urls(links, seen, limit - len(found)))
+                grew = len(found) > before
+                save_extracted_ad_ids(found, self.config.get("_extracted_ids_file"))
+
+                no_growth = 0 if grew else no_growth + 1
+                if state.get("atBottom") and not grew:
+                    bottom_no_growth += 1
+                elif grew or not state.get("atBottom"):
+                    bottom_no_growth = 0
+
+                if should_finish_collection(
+                    len(found), limit, bool(state.get("atBottom")),
+                    no_growth, bottom_no_growth
+                ):
+                    break
+
+                scroll_state = self._scroll_listing()
+                if self.rate_limited.is_set():
+                    stopped_by_rate_limit = True
+                    break
+
+                # Wait for new DOM content instead of relying only on a fixed sleep.
+                try:
+                    self.page.wait_for_function(
+                        _WAIT_FOR_NEW_LINK_JS,
+                        arg=list(seen),
+                        timeout=2200,
+                    )
+                except PlaywrightTimeoutError:
+                    pass
+                self.page.wait_for_timeout(250)
+
+                if not scroll_state.get("moved") and scroll_state.get("atBottom"):
+                    bottom_no_growth += 1
+                    if should_finish_collection(
+                        len(found), limit, True, no_growth, bottom_no_growth
+                    ):
+                        break
+
+            if self.stop_event.is_set():
+                stopped_by_user = True
+            if self.rate_limited.is_set():
+                stopped_by_rate_limit = True
+
+            self.ads = found[:limit]
+            save_extracted_ad_ids(self.ads, self.config.get("_extracted_ids_file"))
+            self.emit("ads", self.ads)
+
+            if stopped_by_rate_limit:
+                self.emit("status", f"به دلیل دریافت HTTP 429، استخراج بدون تلاش مجدد متوقف شد؛ {len(self.ads)} آگهی ذخیره شد.")
+                self.emit("collection_stopped", "http_429")
+            elif stopped_by_user:
+                self.emit("status", f"استخراج به درخواست کاربر متوقف شد؛ {len(self.ads)} آگهی ذخیره شد.")
+                self.emit("collection_stopped", "user")
+            else:
+                self.emit("status", f"{len(self.ads)} آگهی پیدا شد؛ برای تأیید فهرست رضایت، پیام تأیید را بررسی کنید.")
+                self.emit("collection_complete", len(self.ads))
+        except Exception as exc:
+            save_extracted_ad_ids(found, self.config.get("_extracted_ids_file"))
+            self.ads = found[:limit] if "limit" in locals() else found
+            self.emit("ads", self.ads)
+            self.emit("error", f"خطا در جمع‌آوری: {exc}")
+
+    def inspect_dom(self):
+        """Save a privacy-conscious inventory of visible interactive controls on the current page."""
+        if self.page is None:
+            self.emit("error", "مرورگر هنوز آماده نیست.")
+            return
+        try:
+            snapshot = self.page.evaluate("""() => {
+                const visible = (el) => {
+                    const r = el.getBoundingClientRect();
+                    const s = getComputedStyle(el);
+                    return r.width > 0 && r.height > 0 &&
+                        s.visibility !== 'hidden' && s.display !== 'none';
+                };
+                const describe = (el) => ({
+                    tag: el.tagName.toLowerCase(),
+                    role: el.getAttribute('role') || '',
+                    text: (el.innerText || el.value || '').trim().replace(/\\s+/g, ' ').slice(0, 120),
+                    ariaLabel: el.getAttribute('aria-label') || '',
+                    title: el.getAttribute('title') || '',
+                    placeholder: el.getAttribute('placeholder') || '',
+                    name: el.getAttribute('name') || '',
+                    type: el.getAttribute('type') || '',
+                    testId: el.getAttribute('data-testid') || '',
+                    contenteditable: el.getAttribute('contenteditable') || '',
+                    disabled: !!el.disabled
+                });
+                const controls = Array.from(document.querySelectorAll(
+                    'button, [role="button"], a[href], input, textarea, [contenteditable="true"]'
+                )).filter(visible).slice(0, 160).map((el) => ({
+                    ...describe(el),
+                    href: el.tagName === 'A' ? el.getAttribute('href') || '' : ''
+                }));
+                return {
+                    url: location.href,
+                    title: document.title,
+                    capturedAt: new Date().toISOString(),
+                    controls
+                };
+            }""")
+            folder = Path(self.config.get("_diagnostics_dir") or ROOT / "diagnostics")
+            folder.mkdir(parents=True, exist_ok=True)
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            output = folder / f"divar_dom_{stamp}.json"
+            output.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
+            self.emit("diagnostic", str(output))
+        except Exception as exc:
+            self.emit("error", f"خطا در بررسی ساختار صفحه: {exc}")
+
+    def composer(self):
+        # Confirmed from the user's live Divar chat DOM report.
+        loc = self.page.locator(MESSAGE_COMPOSER_SELECTOR)
+        visible = []
+        for i in range(loc.count()):
+            item = loc.nth(i)
+            try:
+                if item.is_visible() and item.is_enabled():
+                    visible.append(item)
+            except Exception:
+                pass
+        return visible[0] if len(visible) == 1 else None
+
+    def send(self):
+        """Click the uniquely identified send control for an allowlisted ad."""
+        button = self.page.get_by_role("button", name=SEND_BUTTON_NAME, exact=True)
+        visible = []
+        for i in range(button.count()):
+            item = button.nth(i)
+            try:
+                if item.is_visible() and item.is_enabled():
+                    visible.append(item)
+            except Exception:
+                pass
+        if len(visible) != 1:
+            raise RuntimeError(
+                "دکمه «ارسال پیام» یکتا و فعال شناسایی نشد؛ هیچ پیامی ارسال نشد."
+            )
+        visible[0].click(timeout=7000)
+
+    def process_all(self):
+        if not self.ads:
+            self.emit("status", "ابتدا آگهی‌ها را جمع‌آوری کنید.")
+            return
+        self.process_urls(self.ads)
+
+    def process_one(self, url):
+        if not url or url not in self.ads:
+            self.emit("status", "آگهی انتخاب‌شده در فهرست استخراج‌شده وجود ندارد.")
+            return
+        self.process_urls([url])
+
+    def process_urls(self, urls):
+        """Shared guarded processing path for one selected ad or the full extracted list."""
+        if self.rate_limited.is_set():
+            self.emit("status", "به دلیل دریافت HTTP 429، پردازش متوقف شد و تلاش مجدد انجام نشد.")
+            return
+        urls = list(dict.fromkeys(urls))
+        if not urls:
+            self.emit("status", "آگهی‌ای برای پردازش وجود ندارد.")
+            return
+
+        total = len(urls)
+        for n, url in enumerate(urls, 1):
+            if self.stop_event.is_set() or self.rate_limited.is_set():
+                break
+            if not is_authorized_ad(url, self.config.get("_authorized_ad_ids_file")):
+                self.history.save(url, "needs_manual_check", "شناسه آگهی در فهرست مخاطبان دارای رضایت نیست")
+                self.emit("progress", f"{n}/{total}: آگهی در فهرست مجاز نیست؛ ارسال انجام نشد.")
+                continue
+            if self.history.exists(identifier(url)):
+                self.emit("progress", f"{n}/{total}: آگهی قبلاً ثبت شده و رد شد.")
+                continue
+            try:
+                self.emit("progress", f"{n}/{total}: باز کردن آگهی...")
+                self.page.goto(url, wait_until="domcontentloaded", timeout=60000)
+                if self.rate_limited.is_set():
+                    self.emit("status", "به دلیل دریافت HTTP 429، پردازش متوقف شد و تلاش مجدد انجام نشد.")
+                    break
+                self.page.wait_for_timeout(1000)
+                if not valid_ad(self.page.url) or identifier(self.page.url) != identifier(url):
+                    self.history.save(url, "needs_manual_check", "صفحه بازشده با آگهی انتخابی تطابق ندارد")
+                    self.emit("progress", f"{n}/{total}: تطابق صفحه آگهی تأیید نشد؛ ارسال انجام نشد.")
+                    continue
+
+                # Confirmed from the user's live ad-page DOM report.
+                chat = self.page.get_by_role("button", name=CHAT_BUTTON_NAME, exact=True)
+                visible_chat = []
+                for i in range(chat.count()):
+                    candidate = chat.nth(i)
+                    try:
+                        if candidate.is_visible() and candidate.is_enabled():
+                            visible_chat.append(candidate)
+                    except Exception:
+                        pass
+                if len(visible_chat) != 1:
+                    self.history.save(url, "needs_manual_check", "دکمه چت یکتا و قابل استفاده نبود")
+                    self.emit("progress", f"{n}/{total}: دکمه چت یکتا شناسایی نشد؛ رد شد.")
+                    continue
+
+                visible_chat[0].click(timeout=7000)
+                if self.rate_limited.is_set():
+                    self.emit("status", "به دلیل دریافت HTTP 429، پردازش متوقف شد و تلاش مجدد انجام نشد.")
+                    break
+                try:
+                    self.page.wait_for_url(CHAT_URL_PATTERN, timeout=10000)
+                except PlaywrightTimeoutError as exc:
+                    raise RuntimeError(
+                        "پس از کلیک روی دکمه چت، صفحه مکالمه دیوار باز نشد."
+                    ) from exc
+
+                self.page.wait_for_timeout(300)
+                if not CHAT_URL_PATTERN.fullmatch(self.page.url):
+                    self.history.save(url, "needs_manual_check", "مسیر چت معتبر نیست")
+                    self.emit("progress", f"{n}/{total}: مسیر چت معتبر نیست؛ ارسال انجام نشد.")
+                    continue
+
+                field = self.composer()
+                if field is None:
+                    self.history.save(url, "needs_manual_check", "کادر پیام یکتا پیدا نشد")
+                    self.emit("progress", f"{n}/{total}: کادر پیام پیدا نشد؛ ارسال انجام نشد.")
+                    continue
+
+                message = str(self.config.get("message", "")).strip()
+                if not message:
+                    self.history.save(url, "failed", "متن پیام خالی است")
+                    self.emit("progress", f"{n}/{total}: متن پیام خالی است؛ ارسال انجام نشد.")
+                    continue
+
+                field.fill(message, timeout=5000)
+                if field.input_value(timeout=3000).strip() != message:
+                    self.history.save(url, "needs_manual_check", "متن درج‌شده با متن تنظیم‌شده تطابق ندارد")
+                    self.emit("progress", f"{n}/{total}: صحت متن پیام تأیید نشد؛ ارسال انجام نشد.")
+                    continue
+
+                if self.stop_event.is_set():
+                    break
+
+                self.send()
+                self.history.save(
+                    url, "send_clicked",
+                    f"ارسال خودکار از صفحه آگهی؛ chat_url={self.page.url}"
+                )
+                self.emit("progress", f"{n}/{total}: کلیک ارسال انجام شد؛ تحویل قطعی قابل تأیید نیست.")
+
+                delay = max(3, int(self.config.get("delay_seconds", 8)))
+                for _ in range(delay * 4):
+                    if self.stop_event.is_set():
+                        break
+                    time.sleep(0.25)
+
+            except PlaywrightTimeoutError:
+                self.history.save(url, "failed", "پایان مهلت انتظار")
+                self.emit("progress", f"{n}/{total}: زمان انتظار تمام شد؛ رد شد.")
+            except Exception as exc:
+                self.history.save(url, "failed", str(exc))
+                self.emit("progress", f"{n}/{total}: خطا: {exc}")
+
+        self.emit("finished", "پردازش فهرست تمام شد.")
