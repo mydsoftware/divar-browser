@@ -38,7 +38,7 @@ class ModularCoreTests(unittest.TestCase):
             allowed_a = root / "profile-a" / "allowed.txt"
             allowed_b = root / "profile-b" / "allowed.txt"
             extracted.parent.mkdir(parents=True)
-            extracted.write_text("ad-1\\nad-2\\n", encoding="utf-8")
+            extracted.write_text("ad-1" + chr(10) + "ad-2" + chr(10), encoding="utf-8")
             self.assertFalse(consent.create_authorized_from_extracted(
                 confirmed=False, extracted_path=extracted, authorized_path=allowed_a
             ))
