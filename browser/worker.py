@@ -99,8 +99,10 @@ class BrowserWorker:
                                 spec["search_url"], wait_until="domcontentloaded", timeout=60000
                             )
                             if self.rate_limited.is_set():
+                                self.config.pop("_active_filter_spec", None)
                                 self.emit("collection_stopped", "http_429")
                             elif self.stop_event.is_set():
+                                self.config.pop("_active_filter_spec", None)
                                 self.emit("collection_stopped", "user")
                             else:
                                 self.collect(spec["target_count"])
@@ -143,6 +145,7 @@ class BrowserWorker:
         return self.page.evaluate(_SCROLL_LISTING_JS)
 
     def collect(self, requested_limit=None):
+        active_filter = self.config.pop("_active_filter_spec", {}) or {}
         seen, found = set(), []
         try:
             clear_authorized_ad_ids(self.config.get("_authorized_ad_ids_file"))
@@ -166,7 +169,6 @@ class BrowserWorker:
                 self.emit("collection_stopped", "http_429")
                 return
 
-            active_filter = self.config.pop("_active_filter_spec", {}) or {}
             include_keywords = active_filter.get("include_keywords", [])
             exclude_keywords = active_filter.get("exclude_keywords", [])
             self.emit("status", "در حال پیمایش فهرست آگهی‌ها...")
