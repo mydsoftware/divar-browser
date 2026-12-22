@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import queue
 
+from core.events import WorkerCommand, WorkerDecision
 from core.tasks import TaskManager
 
 
@@ -35,7 +36,7 @@ class ApplicationController:
         return self.tasks.stop()
 
     def command(self, *parts):
-        self.commands.put(tuple(parts))
+        self.commands.put(WorkerCommand(parts[0], parts[1] if len(parts) > 1 else None))
 
     def decision(self, *parts):
-        self.decisions.put(tuple(parts))
+        self.decisions.put(WorkerDecision(parts[0], parts[1] if len(parts) > 1 else None))
