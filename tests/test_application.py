@@ -75,7 +75,7 @@ class KeywordSearchDialogContractTests(unittest.TestCase):
         self.assertIn('"keyword": keyword_var.get()', method_source)
         self.assertIn('"target_count": count_var.get()', method_source)
         self.assertIn('count_var = tk.StringVar(', method_source)
-        self.assertIn('self.config_data.get("max_ads_per_run", 30)', method_source)
+        self.assertIn('count_var = tk.StringVar(value="30")', method_source)
         self.assertIn('"message": self.config_data.get("message", "سلام")', method_source)
         self.assertIn('count_entry = ttk.Entry(', method_source)
         self.assertIn('self.controller.command("keyword_search", request)', method_source)
