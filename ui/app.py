@@ -1045,7 +1045,6 @@ class App(tk.Tk):
                             if self._keyword_auto_send_pending:
                                 self._keyword_authorized = True
                         elif approved:
-                            self._keyword_auto_send_pending = False
                             self._keyword_authorized = False
                             self.status.set("ساخت فایل رضایت ناموفق بود؛ ارسال غیرفعال می‌ماند.")
                             messagebox.showerror(
@@ -1054,9 +1053,8 @@ class App(tk.Tk):
                                 parent=self,
                             )
                         else:
-                            self._keyword_auto_send_pending = False
                             self._keyword_authorized = False
-                            self.status.set("تأیید نشد؛ فایل رضایت ساخته نشد و ارسال مجاز نیست.")
+                            self.status.set("تأیید نشد؛ فایل رضایت ساخته نشد و ارسال مجاز نیست. صفحه بررسی نتایج پس از استخراج باز می‌شود.")
                 elif kind == "collection_stopped":
                     self._collection_pending = False
                     self._keyword_auto_send_pending = False
