@@ -52,6 +52,8 @@ class App(tk.Tk):
         self._active_run_db_path = None
         self._collection_pending = False
         self._details_pending = False
+        self._keyword_auto_send_pending = False
+        self._keyword_authorized = False
         self.build()
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.after(150, self.poll)
@@ -319,6 +321,8 @@ class App(tk.Tk):
             if not self.thread or not self.thread.is_alive():
                 messagebox.showerror("Chrome", "مرورگر راه‌اندازی نشد؛ گزارش وضعیت را بررسی کنید.", parent=dialog)
                 return
+            self._keyword_auto_send_pending = True
+            self._keyword_authorized = False
             self._collection_pending = True
             self.controller.command("keyword_search", request)
             self.open_legacy_workspace()
@@ -787,6 +791,19 @@ class App(tk.Tk):
                         f"استخراج جزئیات تمام شد؛ {value.get('records', 0)} موفق، "
                         f"{value.get('errors', 0)} ناموفق. فایل: {value.get('path', '')}"
                     )
+                    if self._keyword_auto_send_pending:
+                        if self._keyword_authorized and self.worker is not None:
+                            self.worker.config["message"] = self.config_data.get("message", "سلام")
+                            self.controller.command("process")
+                            self.status.set(
+                                "استخراج تمام شد؛ پردازش چت‌ها و ارسال پیام برای آگهی‌های تأییدشده آغاز می‌شود."
+                            )
+                        else:
+                            self.status.set(
+                                "استخراج تمام شد؛ چون رضایت همه دریافت‌کنندگان تأیید نشد، هیچ پیامی ارسال نشد."
+                            )
+                        self._keyword_auto_send_pending = False
+                        self._keyword_authorized = False
                     messagebox.showinfo("استخراج جزئیات", self.status.get(), parent=self)
                 elif kind == "details_stopped":
                     self._details_pending = False
@@ -801,6 +818,8 @@ class App(tk.Tk):
                     self._collection_pending = False
                     self._finish_active_run("completed", value)
                     if value < 1:
+                        self._keyword_auto_send_pending = False
+                        self._keyword_authorized = False
                         self.status.set("هیچ آگهی‌ای استخراج نشد؛ فایل رضایت ساخته نشد.")
                     else:
                         approved = messagebox.askyesno(
@@ -819,7 +838,11 @@ class App(tk.Tk):
                                 f"فهرست رضایت با {value} شناسه ساخته شد؛ "
                                 "محتوای آن با فایل استخراج یکسان است."
                             )
+                            if self._keyword_auto_send_pending:
+                                self._keyword_authorized = True
                         elif approved:
+                            self._keyword_auto_send_pending = False
+                            self._keyword_authorized = False
                             self.status.set("ساخت فایل رضایت ناموفق بود؛ ارسال غیرفعال می‌ماند.")
                             messagebox.showerror(
                                 "خطا در ساخت فایل رضایت",
@@ -827,9 +850,13 @@ class App(tk.Tk):
                                 parent=self,
                             )
                         else:
+                            self._keyword_auto_send_pending = False
+                            self._keyword_authorized = False
                             self.status.set("تأیید نشد؛ فایل رضایت ساخته نشد و ارسال مجاز نیست.")
                 elif kind == "collection_stopped":
                     self._collection_pending = False
+                    self._keyword_auto_send_pending = False
+                    self._keyword_authorized = False
                     status = "rate_limited" if value == "http_429" else "stopped"
                     self._finish_active_run(status, len(self.ads), value)
                 elif kind == "finished":
@@ -837,6 +864,8 @@ class App(tk.Tk):
                 elif kind == "error":
                     self._collection_pending = False
                     self._details_pending = False
+                    self._keyword_auto_send_pending = False
+                    self._keyword_authorized = False
                     self._finish_active_run("failed", len(self.ads), value)
                     self.status.set(value)
                     messagebox.showerror("خطا", value)
