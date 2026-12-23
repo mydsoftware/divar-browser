@@ -24,12 +24,17 @@ class FakeSearchLocator:
     def fill(self, value, timeout=None):
         self.value = value
 
+    def press(self, key, timeout=None):
+        if key == "Enter":
+            self.page.enter_pressed = True
+            self.page.url = "https://divar.ir/s/dezful?q=keyword"
+
 
 class FakeSearchPage:
     def __init__(self, search_count=1):
         self.url = "https://divar.ir/s/dezful/buy-residential"
         self.locator_instance = FakeSearchLocator(self, search_count)
-        self.first_suggestion_clicked = False
+        self.enter_pressed = False
         self.visited_urls = []
         self.evaluate_calls = 0
 
@@ -44,10 +49,6 @@ class FakeSearchPage:
 
     def evaluate(self, script, arg=None):
         self.evaluate_calls += 1
-        if "const input = document.querySelector" in script:
-            self.first_suggestion_clicked = True
-            self.url = "https://divar.ir/s/dezful?q=keyword"
-            return {"ok": True, "text": "اولین پیشنهاد"}
         return {"links": []}
 
     def wait_for_function(self, _script, timeout=None, arg=None):
@@ -99,7 +100,7 @@ class KeywordSearchWorkerTests(unittest.TestCase):
         self.assertEqual(worker.page.visited_urls, [])
         self.assertEqual(worker.page.url, "https://divar.ir/s/dezful?q=keyword")
         self.assertEqual(worker.page.locator_instance.value, "آپارتمان دزفول")
-        self.assertTrue(worker.page.first_suggestion_clicked)
+        self.assertTrue(worker.page.enter_pressed)
         self.assertEqual(worker.collected_limit, 7)
         self.assertTrue(worker.details_called)
 
