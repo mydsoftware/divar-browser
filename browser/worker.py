@@ -43,6 +43,7 @@ from filters.spec import normalize_filter_spec
 from extraction.detail import extract_detail_payload
 from extraction.listing import normalize_listing_items
 from extraction.repository import DetailRepository
+from extraction.excel_export import export_records
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "divar_assistant.db"
@@ -62,6 +63,7 @@ class BrowserWorker:
         self.processing = False
         self.rate_limited = threading.Event()
         self.collecting = False
+        self.active_keyword = ""
 
     def emit(self, kind, value=None):
         self.events.put(AppEvent(kind, value))
@@ -317,6 +319,7 @@ class BrowserWorker:
         return f"https://divar.ir/s/{parts[1]}"
 
     def search_by_keyword(self, request):
+        self.active_keyword = str(request.get("keyword") or "").strip()
         """Search in the already-open city listing by pressing Enter, then extract."""
         from extraction.search import normalize_keyword_request
 
@@ -430,7 +433,7 @@ class BrowserWorker:
             self.emit("error", "مسیر ذخیره جزئیات این پروفایل تنظیم نشده است.")
             return
         repository = DetailRepository(output_path)
-        records, errors = 0, 0
+        records, errors, excel_errors = 0, 0, 0
         total = len(self.ads)
         self.emit("status", f"استخراج جزئیات {total} آگهی شروع شد؛ برای توقف از دکمه توقف استفاده کنید.")
         try:
@@ -474,14 +477,42 @@ class BrowserWorker:
                         raise ValueError("صفحه آگهی بارگذاری نشد یا دیوار صفحه عمومی/محدودیت نمایش داده است؛ رکورد ناقص ذخیره نشد.")
                     repository.append(record)
                     records += 1
-                    self.emit("detail_progress", f"{index}/{total}: جزئیات ذخیره شد.")
+                    excel_path = self.config.get("_excel_export_file")
+                    excel_saved = False
+                    if excel_path:
+                        try:
+                            export_records(
+                                [record],
+                                excel_path,
+                                profile_id=self.config.get("_profile_id", "default"),
+                                profile_name=self.config.get("_profile_name", ""),
+                                keyword=self.active_keyword,
+                            )
+                            excel_saved = True
+                        except Exception as export_exc:
+                            excel_errors += 1
+                            self.emit(
+                                "detail_progress",
+                                f"{index}/{total}: جزئیات JSONL ذخیره شد؛ خروجی Excel ناموفق بود: {export_exc}",
+                            )
+                    self.emit(
+                        "detail_progress",
+                        f"{index}/{total}: جزئیات ذخیره شد."
+                        + (" و Excel به‌روزرسانی شد." if excel_saved else ""),
+                    )
                 except PlaywrightTimeoutError:
                     errors += 1
                     self.emit("detail_progress", f"{index}/{total}: مهلت بارگذاری تمام شد؛ این آگهی رد شد.")
                 except Exception as exc:
                     errors += 1
                     self.emit("detail_progress", f"{index}/{total}: استخراج این آگهی ناموفق بود: {exc}")
-            self.emit("details_complete", {"records": records, "errors": errors, "path": str(output_path)})
+            self.emit("details_complete", {
+                "records": records,
+                "errors": errors,
+                "excel_errors": excel_errors,
+                "path": str(output_path),
+                "excel_path": self.config.get("_excel_export_file", ""),
+            })
         except Exception as exc:
             self.emit("error", f"خطا در ذخیره جزئیات آگهی‌ها: {exc}")
 
