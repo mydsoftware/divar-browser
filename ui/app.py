@@ -344,7 +344,6 @@ class App(tk.Tk):
 
         keyword_entry.bind("<Return>", lambda _event: begin())
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
-        dialog.bind("<Configure>", lambda event: None)
         keyword_entry.focus_set()
         dialog.grab_set()
         dialog.update_idletasks()
