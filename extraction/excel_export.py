@@ -111,10 +111,9 @@ def export_records(records, output_path, *, profile_id, profile_name, keyword=""
         raise ExcelExportError("ساختار ستون‌های فایل Excel با نسخه فعلی سازگار نیست.")
     if sheet.max_row == 1 and existing_headers != HEADERS:
         sheet.delete_rows(1, 1)
-    if sheet.max_row == 0:
-        pass
     if sheet.cell(1, 1).value is None:
-        sheet.append(list(HEADERS))
+        for column, header in enumerate(HEADERS, start=1):
+            sheet.cell(row=1, column=column, value=header)
 
     rows_by_id = {}
     for row_index in range(2, sheet.max_row + 1):
