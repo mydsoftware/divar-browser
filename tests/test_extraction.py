@@ -67,7 +67,7 @@ class DetailExtractionTests(unittest.TestCase):
         self.assertEqual(record["image_urls"], [
             "https://img.example/a.jpg", "https://img.example/b.jpg"
         ])
-        self.assertNotIn("phone", record)
+        self.assertEqual(record["phone"], "")
 
     def test_dom_collects_only_already_visible_tel_links(self):
         self.assertIn("a[href^=\"tel:\"]", DETAIL_PAYLOAD_JS)
