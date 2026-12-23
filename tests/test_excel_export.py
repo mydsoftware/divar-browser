@@ -86,7 +86,7 @@ class ExcelExportTests(unittest.TestCase):
             [{
                 "ad_id": "ad-1",
                 "url": "https://divar.ir/v/ad-1",
-                "title": "=HYPERLINK(\\"https://example.test\\",\\"click\\")",
+                'title': '=HYPERLINK("https://example.test","click")',
                 "phone": "09120000000",
             }],
             self.path,
