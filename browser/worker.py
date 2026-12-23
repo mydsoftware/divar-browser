@@ -8,7 +8,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from core.events import AppEvent
 from core.ads import (
@@ -32,6 +32,7 @@ from messaging.selectors import (
     MESSAGE_COMPOSER_SELECTOR,
     SEND_BUTTON_NAME,
 )
+from browser.manager import BrowserManager
 from browser.dom import (
     _LISTING_STATE_JS,
     _SCROLL_LISTING_JS,
@@ -39,6 +40,9 @@ from browser.dom import (
 )
 from filters.engine import collect_matching_ad_items
 from filters.spec import normalize_filter_spec
+from extraction.detail import extract_detail_payload
+from extraction.listing import normalize_listing_items
+from extraction.repository import DetailRepository
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "divar_assistant.db"
@@ -71,11 +75,11 @@ class BrowserWorker:
                 or ROOT / self.config.get("profile_dir", "chrome_profile")
             )
             profile.mkdir(parents=True, exist_ok=True)
-            with sync_playwright() as p:
-                context = p.chromium.launch_persistent_context(
-                    user_data_dir=str(profile), channel="chrome", headless=False,
-                    viewport={"width": 1365, "height": 900}, args=["--start-maximized"])
-                self.page = context.pages[0] if context.pages else context.new_page()
+            with BrowserManager(
+                str(profile), channel="chrome", headless=False,
+                viewport={"width": 1365, "height": 900}, args=["--start-maximized"]
+            ) as browser:
+                self.page = browser.page
                 self.page.on("response", self._on_response)
                 self.page.goto(self.config["group_url"], wait_until="domcontentloaded", timeout=60000)
                 self.emit("status", "Chrome باز شد. در صورت نیاز وارد دیوار شوید؛ سپس جمع‌آوری آگهی‌ها را بزنید.")
@@ -114,6 +118,8 @@ class BrowserWorker:
                         except Exception as exc:
                             self.config.pop("_active_filter_spec", None)
                             self.emit("error", f"فیلتر اجرا نشد: {exc}")
+                    elif cmd[0] == "extract_details":
+                        self.extract_details()
                     elif cmd[0] == "process":
                         if not self.processing:
                             self.processing = True
@@ -130,7 +136,6 @@ class BrowserWorker:
                                 self.processing = False
                     elif cmd[0] == "stop":
                         self.stop_event.set()
-                context.close()
         except Exception as exc:
             self.emit("error", str(exc))
         finally:
@@ -197,9 +202,12 @@ class BrowserWorker:
                     break
 
                 state = self._read_listing_state()
-                items = state.get("items")
-                if items is None:
+                items = state.get("items") or []
+                # Some page states or compatible collectors may expose links before
+                # card metadata. Never discard valid hrefs merely because items is empty.
+                if not items:
                     items = state.get("links", [])
+                items = normalize_listing_items(items)
                 matching, observed = collect_matching_ad_items(
                     items, seen, limit - len(found),
                     include_keywords, exclude_keywords,
@@ -274,6 +282,74 @@ class BrowserWorker:
         finally:
             self.collecting = False
 
+    def extract_details(self):
+        """Extract public detail metadata for the current URL list; never send messages."""
+        if not self.ads:
+            self.emit("status", "ابتدا فهرست آگهی‌ها را جمع‌آوری کنید.")
+            return
+        if self.rate_limited.is_set():
+            self.emit("details_stopped", {"records": 0, "errors": 0, "reason": "http_429"})
+            return
+        output_path = self.config.get("_extracted_details_file")
+        if not output_path:
+            self.emit("error", "مسیر ذخیره جزئیات این پروفایل تنظیم نشده است.")
+            return
+        repository = DetailRepository(output_path)
+        records, errors = 0, 0
+        total = len(self.ads)
+        self.emit("status", f"استخراج جزئیات {total} آگهی شروع شد؛ برای توقف از دکمه توقف استفاده کنید.")
+        try:
+            for index, url in enumerate(list(dict.fromkeys(self.ads)), 1):
+                if self.stop_event.is_set():
+                    self.emit("details_stopped", {"records": records, "errors": errors, "reason": "user"})
+                    return
+                if self.rate_limited.is_set():
+                    self.emit("details_stopped", {"records": records, "errors": errors, "reason": "http_429"})
+                    return
+                try:
+                    self.emit("detail_progress", f"{index}/{total}: دریافت جزئیات آگهی...")
+                    self.page.goto(url, wait_until="domcontentloaded", timeout=45000)
+                    if self.rate_limited.is_set():
+                        self.emit("details_stopped", {"records": records, "errors": errors, "reason": "http_429"})
+                        return
+                    if not valid_ad(self.page.url) or identifier(self.page.url) != identifier(url):
+                        raise ValueError("صفحه بازشده با شناسه آگهی انتخابی تطابق ندارد.")
+                    # Divar is a hydrated SPA: domcontentloaded is not a
+                    # guarantee that the actual ad payload has rendered.
+                    try:
+                        self.page.wait_for_function(
+                            """() => {
+                                const title = (document.querySelector('h1')?.innerText ||
+                                    document.querySelector('meta[property="og:title"]')?.content ||
+                                    document.title || '').trim();
+                                const hasAdSchema = Array.from(
+                                    document.querySelectorAll('script[type="application/ld+json"]')
+                                ).some((node) => /Apartment|Product|RealEstateListing/i.test(node.textContent || ''));
+                                return (title && title !== 'سایت دیوار') || hasAdSchema;
+                            }""",
+                            timeout=10000,
+                        )
+                    except PlaywrightTimeoutError:
+                        pass
+                    if self.stop_event.is_set():
+                        self.emit("details_stopped", {"records": records, "errors": errors, "reason": "user"})
+                        return
+                    record = extract_detail_payload(self.page, url)
+                    if record.get("title", "").strip() in ("", "سایت دیوار"):
+                        raise ValueError("صفحه آگهی بارگذاری نشد یا دیوار صفحه عمومی/محدودیت نمایش داده است؛ رکورد ناقص ذخیره نشد.")
+                    repository.append(record)
+                    records += 1
+                    self.emit("detail_progress", f"{index}/{total}: جزئیات ذخیره شد.")
+                except PlaywrightTimeoutError:
+                    errors += 1
+                    self.emit("detail_progress", f"{index}/{total}: مهلت بارگذاری تمام شد؛ این آگهی رد شد.")
+                except Exception as exc:
+                    errors += 1
+                    self.emit("detail_progress", f"{index}/{total}: استخراج این آگهی ناموفق بود: {exc}")
+            self.emit("details_complete", {"records": records, "errors": errors, "path": str(output_path)})
+        except Exception as exc:
+            self.emit("error", f"خطا در ذخیره جزئیات آگهی‌ها: {exc}")
+
     def inspect_dom(self):
         """Save a privacy-conscious inventory of visible interactive controls on the current page."""
         if self.page is None:
@@ -306,10 +382,38 @@ class BrowserWorker:
                     ...describe(el),
                     href: el.tagName === 'A' ? el.getAttribute('href') || '' : ''
                 }));
+                const anchors = Array.from(document.querySelectorAll('a[href*="/v/"]'));
+                const listingLinks = anchors.map((a) => ({
+                    href: a.href,
+                    text: (a.innerText || '').trim().replace(/\\s+/g, ' ').slice(0, 240),
+                    visible: visible(a)
+                }));
+                const scrollables = [document.scrollingElement, ...document.querySelectorAll('*')]
+                    .filter((el) => el && el.clientHeight > 0 &&
+                        el.scrollHeight > el.clientHeight + 40 &&
+                        (el === document.scrollingElement ||
+                         ['auto', 'scroll', 'overlay'].includes(getComputedStyle(el).overflowY)))
+                    .slice(0, 20)
+                    .map((el) => ({
+                        tag: el.tagName.toLowerCase(),
+                        id: el.id || '',
+                        className: (typeof el.className === 'string' ? el.className : '').slice(0, 160),
+                        scrollTop: el.scrollTop,
+                        scrollHeight: el.scrollHeight,
+                        clientHeight: el.clientHeight,
+                        listingLinkCount: el.querySelectorAll('a[href*="/v/"]').length
+                    }));
                 return {
                     url: location.href,
                     title: document.title,
                     capturedAt: new Date().toISOString(),
+                    listingState: {
+                        anchorCount: anchors.length,
+                        uniqueHrefCount: new Set(listingLinks.map((item) => item.href.split('?')[0])).size,
+                        visibleAnchorCount: listingLinks.filter((item) => item.visible).length,
+                        sampleLinks: listingLinks.slice(0, 30),
+                        scrollables
+                    },
                     controls
                 };
             }""")

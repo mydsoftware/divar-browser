@@ -51,6 +51,7 @@ class App(tk.Tk):
         self._active_run_id = None
         self._active_run_db_path = None
         self._collection_pending = False
+        self._details_pending = False
         self.build()
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.after(150, self.poll)
@@ -130,6 +131,7 @@ class App(tk.Tk):
         action_buttons = [
             ("۱. اجرای Chrome", self.start),
             ("۲. جمع‌آوری آگهی‌ها", self.open_collect_dialog),
+            ("۳. استخراج جزئیات", self.extract_details),
             ("بررسی ساختار صفحه", lambda: self.controller.command("diagnose")),
             ("توقف", self.stop),
         ]
@@ -462,6 +464,19 @@ class App(tk.Tk):
             return False
         return True
 
+    def extract_details(self):
+        if not self._worker_ready():
+            return
+        if not self.ads:
+            messagebox.showwarning("فهرست خالی", "ابتدا آگهی‌ها را جمع‌آوری کنید.", parent=self)
+            return
+        if self._collection_pending or self._details_pending or getattr(self.worker, "collecting", False):
+            messagebox.showwarning("عملیات فعال است", "ابتدا عملیات جاری را متوقف یا تمام کنید.", parent=self)
+            return
+        self._details_pending = True
+        self.controller.command("extract_details")
+        self.status.set(f"استخراج جزئیات {len(self.ads)} آگهی در صف قرار گرفت...")
+
     def send_selected(self):
         if not self._worker_ready():
             return
@@ -669,6 +684,21 @@ class App(tk.Tk):
                     self.listbox.delete(0, tk.END)
                     for url in value:
                         self.listbox.insert(tk.END, url)
+                elif kind == "detail_progress":
+                    self.status.set(value)
+                elif kind == "details_complete":
+                    self._details_pending = False
+                    self.status.set(
+                        f"استخراج جزئیات تمام شد؛ {value.get('records', 0)} موفق، "
+                        f"{value.get('errors', 0)} ناموفق. فایل: {value.get('path', '')}"
+                    )
+                    messagebox.showinfo("استخراج جزئیات", self.status.get(), parent=self)
+                elif kind == "details_stopped":
+                    self._details_pending = False
+                    reason = "محدودیت HTTP 429" if value.get("reason") == "http_429" else "درخواست کاربر"
+                    self.status.set(
+                        f"استخراج جزئیات متوقف شد؛ {value.get('records', 0)} رکورد ذخیره شد. علت: {reason}"
+                    )
                 elif kind == "diagnostic":
                     self.status.set(f"گزارش ساختار صفحه ذخیره شد: {value}")
                     messagebox.showinfo("گزارش آماده شد", f"گزارش ساختار صفحه ذخیره شد:\n{value}")
@@ -711,6 +741,7 @@ class App(tk.Tk):
                     self.status.set(value)
                 elif kind == "error":
                     self._collection_pending = False
+                    self._details_pending = False
                     self._finish_active_run("failed", len(self.ads), value)
                     self.status.set(value)
                     messagebox.showerror("خطا", value)

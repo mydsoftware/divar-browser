@@ -34,8 +34,8 @@ class ProfileStoreTests(unittest.TestCase):
 
             self.assertEqual(store.active_profile_id, "default")
             self.assertEqual(config["message"], "پیام قدیمی")
-            self.assertEqual(Path(config["_profile_dir"]), legacy_chrome)
-            self.assertEqual(Path(config["_db_path"]), root / "divar_assistant.db")
+            self.assertTrue(Path(config["_profile_dir"]).samefile(legacy_chrome))
+            self.assertTrue(Path(config["_db_path"]).samefile(root / "divar_assistant.db"))
             self.assertTrue((legacy_chrome / "marker.txt").exists())
             self.assertEqual((root / "divar_assistant.db").read_bytes(), b"legacy database")
 
@@ -138,7 +138,7 @@ class ProfileStoreTests(unittest.TestCase):
             }), encoding="utf-8")
             store = ProfileStore(root, DEFAULTS)
             config = store.load_config()
-            self.assertEqual(Path(config["_profile_dir"]), external_chrome)
+            self.assertTrue(Path(config["_profile_dir"]).samefile(external_chrome))
 
     def test_manifest_rejects_shared_profile_data_directory(self):
         with tempfile.TemporaryDirectory() as temp_dir:
