@@ -90,6 +90,11 @@ class BrowserWorker:
                     elif cmd[0] == "collect":
                         requested_limit = cmd[1] if len(cmd) > 1 else None
                         self.collect(requested_limit)
+                    elif cmd[0] == "keyword_search":
+                        try:
+                            self.search_keyword(cmd[1])
+                        except Exception as exc:
+                            self.emit("error", f"جست‌وجوی کلمه کلیدی انجام نشد: {exc}")
                     elif cmd[0] == "run_filter":
                         try:
                             spec = normalize_filter_spec(cmd[1])
@@ -273,6 +278,126 @@ class BrowserWorker:
             self.emit("error", f"خطا در جمع‌آوری: {exc}")
         finally:
             self.collecting = False
+
+
+    def search_keyword(self, keyword):
+        """Search Divar using its visible global search box and first real suggestion."""
+        keyword = str(keyword or "").strip()
+        if not keyword:
+            raise ValueError("کلمه کلیدی خالی است.")
+        if self.page is None:
+            raise RuntimeError("مرورگر آماده نیست.")
+        if self.rate_limited.is_set():
+            self.emit("collection_stopped", "http_429")
+            return
+
+        self.emit("status", f"در حال جست‌وجوی «{keyword}» در کادر اصلی دیوار...")
+        exact = self.page.locator(
+            'input[name="search"][placeholder="جستجو در همهٔ آگهی‌ها"]'
+        )
+        candidates = exact if exact.count() else self.page.locator('input[name="search"]')
+        visible = []
+        for index in range(candidates.count()):
+            item = candidates.nth(index)
+            try:
+                if item.is_visible() and item.is_enabled():
+                    visible.append(item)
+            except Exception:
+                continue
+        if len(visible) != 1:
+            raise RuntimeError(
+                "کادر جستجوی اصلی دیوار با مشخصات input[name='search'] "
+                "به‌صورت یکتا و قابل مشاهده پیدا نشد."
+            )
+
+        before_url = self.page.url
+        before_links = self._read_listing_state().get("links", [])
+        visible[0].fill(keyword)
+        self.page.wait_for_timeout(900)
+        if self.stop_event.is_set():
+            self.emit("collection_stopped", "user")
+            return
+        if self.rate_limited.is_set():
+            self.emit("collection_stopped", "http_429")
+            return
+
+        clicked = self.page.evaluate("""() => {
+            const input = document.querySelector(
+                'input[name="search"][placeholder="جستجو در همهٔ آگهی‌ها"]'
+            ) || document.querySelector('input[name="search"]');
+            if (!input) return {ok:false, reason:'search_input_missing'};
+            const visible = (el) => {
+                if (!el || !el.getBoundingClientRect) return false;
+                const r = el.getBoundingClientRect();
+                const s = getComputedStyle(el);
+                return r.width > 0 && r.height > 0 &&
+                    s.display !== 'none' && s.visibility !== 'hidden' &&
+                    s.opacity !== '0';
+            };
+            const controlled = (input.getAttribute('aria-controls') ||
+                input.getAttribute('aria-owns') || '').split(/\\s+/).filter(Boolean);
+            const roots = controlled.map(id => document.getElementById(id)).filter(visible);
+            const listboxes = Array.from(document.querySelectorAll(
+                '[role="listbox"], [data-testid*="suggest"], [class*="suggestion"], [class*="autocomplete"]'
+            )).filter(visible);
+            const scopes = [...roots, ...listboxes];
+            const unique = (items) => [...new Set(items)];
+            let options = unique(scopes.flatMap(root =>
+                Array.from(root.querySelectorAll('[role="option"]'))
+            )).filter(el => visible(el) && (el.innerText || el.textContent || '').trim());
+            if (!options.length) {
+                options = unique(scopes.flatMap(root =>
+                    Array.from(root.querySelectorAll('a[href], button, [role="button"], li'))
+                )).filter(el => visible(el) &&
+                    (el.innerText || el.textContent || '').trim() &&
+                    !el.closest('header, footer, nav'));
+            }
+            if (!options.length) {
+                options = Array.from(document.querySelectorAll('[role="option"]'))
+                    .filter(el => visible(el) &&
+                    (el.innerText || el.textContent || '').trim());
+            }
+            const first = options[0];
+            if (!first) return {
+                ok:false, reason:'suggestion_not_found',
+                controlled, listboxCount:listboxes.length
+            };
+            const text = (first.innerText || first.textContent || '').trim()
+                .replace(/\\s+/g, ' ').slice(0, 180);
+            first.click();
+            return {ok:true, text};
+        }""")
+        if not clicked or not clicked.get("ok"):
+            raise RuntimeError(
+                "پیشنهاد جست‌وجو پس از تایپ پیدا نشد؛ "
+                "برای تعیین Selector دقیق، گزارش ساختار صفحه را پس از تایپ کلمه کلیدی بگیرید."
+            )
+
+        self.emit("status", f"اولین پیشنهاد «{clicked.get('text', '')}» انتخاب شد؛ منتظر نتایج هستم...")
+        try:
+            self.page.wait_for_function(
+                """({url, links}) => {
+                    if (location.href !== url) return true;
+                    const current = Array.from(document.querySelectorAll('a[href*="/v/"]'))
+                        .map(a => a.href.split('?')[0].split('#')[0]);
+                    return current.length > 0 &&
+                        (current.length !== links.length ||
+                         current.some((href, i) => href !== links[i]));
+                }""",
+                arg={"url": before_url, "links": before_links},
+                timeout=20000,
+            )
+        except PlaywrightTimeoutError as exc:
+            raise RuntimeError(
+                "اولین پیشنهاد کلیک شد، اما تغییر URL یا بارگذاری نتایج جدید تأیید نشد؛ "
+                "برای جلوگیری از استخراج صفحه قبلی، عملیات متوقف شد."
+            ) from exc
+
+        if self.rate_limited.is_set():
+            self.emit("collection_stopped", "http_429")
+            return
+        self.config["_keyword_search"] = keyword
+        self.collect()
 
     def inspect_dom(self):
         """Save a privacy-conscious inventory of visible interactive controls on the current page."""
