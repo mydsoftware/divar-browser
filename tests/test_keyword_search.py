@@ -3,6 +3,68 @@ import unittest
 from extraction.search import normalize_keyword_request
 
 
+class FakeSearchLocator:
+    def __init__(self, page):
+        self.page = page
+        self.value = ""
+
+    def count(self):
+        return 1
+
+    def nth(self, _index):
+        return self
+
+    def is_visible(self):
+        return True
+
+    def is_enabled(self):
+        return True
+
+    def fill(self, value, timeout=None):
+        self.value = value
+
+    def press(self, key, timeout=None):
+        self.page.url = "https://divar.ir/s/keyword-results"
+
+
+class FakeSearchPage:
+    def __init__(self):
+        self.url = "https://divar.ir/"
+        self.locator_instance = FakeSearchLocator(self)
+
+    def goto(self, url, **_kwargs):
+        self.url = url
+
+    def locator(self, _selector):
+        return self.locator_instance
+
+    def wait_for_url(self, predicate, timeout=None):
+        if not predicate(self.url):
+            raise AssertionError("Search results URL was not reached")
+
+
+class KeywordSearchWorkerTests(unittest.TestCase):
+    def test_worker_uses_visible_search_ui_and_then_extracts(self):
+        import queue
+        from browser.worker import BrowserWorker
+
+        class Worker(BrowserWorker):
+            def collect(self, requested_limit=None):
+                self.collected_limit = requested_limit
+                self.ads = ["https://divar.ir/v/sample"]
+            def extract_details(self):
+                self.details_called = True
+
+        worker = Worker(queue.Queue(), queue.Queue(), queue.Queue(), {})
+        worker.page = FakeSearchPage()
+        worker.search_by_keyword({
+            "keyword": "آپارتمان دزفول", "target_count": 7, "message": "سلام"
+        })
+        self.assertEqual(worker.page.url, "https://divar.ir/s/keyword-results")
+        self.assertEqual(worker.page.locator_instance.value, "آپارتمان دزفول")
+        self.assertEqual(worker.collected_limit, 7)
+        self.assertTrue(worker.details_called)
+
 class KeywordSearchValidationTests(unittest.TestCase):
     def test_normalizes_keyword_and_count(self):
         self.assertEqual(
