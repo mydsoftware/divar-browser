@@ -401,7 +401,7 @@ class BrowserWorker:
                 )
             except PlaywrightTimeoutError as exc:
                 raise RuntimeError(
-                    "اولین پیشنهاد کلیک شد، اما تغییر URL یا بارگذاری نتایج جدید تأیید نشد؛ "
+                    "پس از فشردن Enter، تغییر URL یا بارگذاری نتایج جدید تأیید نشد؛ "
                     "برای جلوگیری از استخراج صفحه قبلی، عملیات متوقف شد."
                 ) from exc
 
