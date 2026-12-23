@@ -35,7 +35,7 @@ class ProfileStoreTests(unittest.TestCase):
             self.assertEqual(store.active_profile_id, "default")
             self.assertEqual(config["message"], "پیام قدیمی")
             self.assertTrue(Path(config["_profile_dir"]).samefile(legacy_chrome))
-            self.assertEqual(Path(config["_db_path"]), root / "divar_assistant.db")
+            self.assertTrue(Path(config["_db_path"]).samefile(root / "divar_assistant.db"))
             self.assertTrue((legacy_chrome / "marker.txt").exists())
             self.assertEqual((root / "divar_assistant.db").read_bytes(), b"legacy database")
 
