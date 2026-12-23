@@ -61,8 +61,23 @@ class App(tk.Tk):
         outer = ttk.Frame(self)
         outer.pack(fill="both", expand=True)
 
-        profile_bar = ttk.Frame(outer, padding=(10, 8, 10, 0))
+        self.home_frame = ttk.Frame(outer, padding=28)
+        self.home_frame.pack(fill="both", expand=True)
+        ttk.Label(self.home_frame, text="Divar Browser", font=("", 18, "bold")).pack(pady=(40, 12))
+        ttk.Label(self.home_frame, text="مسیر کاری موردنظر را انتخاب کنید.", justify="center").pack(pady=(0, 24))
+        ttk.Button(
+            self.home_frame, text="استخراج بر اساس کلمه کلیدی",
+            command=self.open_keyword_dialog,
+        ).pack(fill="x", ipady=12, pady=8)
+        ttk.Button(
+            self.home_frame, text="استخراج آگهی‌ها (فرم فعلی)",
+            command=self.open_legacy_workspace,
+        ).pack(fill="x", ipady=12, pady=8)
+
+        self.workspace = ttk.Frame(outer)
+        profile_bar = ttk.Frame(self.workspace, padding=(10, 8, 10, 0))
         profile_bar.pack(fill="x")
+        ttk.Button(profile_bar, text="صفحه اصلی", command=self.show_home).pack(side="left", padx=2)
         ttk.Label(profile_bar, text="پروفایل فعال").pack(side="right", padx=(0, 6))
         self.profile_combo = ttk.Combobox(
             profile_bar, textvariable=self.profile_var, state="readonly", width=18
@@ -73,7 +88,7 @@ class App(tk.Tk):
         ttk.Button(profile_bar, text="تغییر نام", command=self.rename_profile).pack(side="right", padx=2)
         ttk.Button(profile_bar, text="حذف", command=self.delete_profile).pack(side="right", padx=2)
 
-        root = ttk.Frame(outer, padding=10)
+        root = ttk.Frame(self.workspace, padding=10)
         root.pack(fill="both", expand=True)
         self.refresh_profile_choices()
 
@@ -236,6 +251,86 @@ class App(tk.Tk):
         # Reflow once Tk has measured the actual client area.
         self.after_idle(arrange_actions)
         self.after_idle(arrange_send_actions)
+        self.workspace.pack(fill="both", expand=True)
+        self.workspace.pack_forget()
+
+    def show_home(self):
+        if self.thread and self.thread.is_alive():
+            messagebox.showwarning("عملیات فعال است", "ابتدا عملیات جاری را متوقف یا تمام کنید.", parent=self)
+            return
+        self.workspace.pack_forget()
+        self.home_frame.pack(fill="both", expand=True)
+
+    def open_legacy_workspace(self):
+        self.home_frame.pack_forget()
+        self.workspace.pack(fill="both", expand=True)
+
+    def open_keyword_dialog(self):
+        from extraction.search import normalize_keyword_request
+
+        dialog = tk.Toplevel(self)
+        dialog.title("استخراج بر اساس کلمه کلیدی")
+        dialog.transient(self)
+        dialog.geometry("460x390")
+        dialog.minsize(340, 320)
+        dialog.resizable(True, True)
+        frame = ttk.Frame(dialog, padding=18)
+        frame.pack(fill="both", expand=True)
+        frame.columnconfigure(0, weight=1)
+
+        ttk.Label(frame, text="کلمه کلیدی").grid(row=0, column=0, sticky="e", pady=(0, 4))
+        keyword_var = tk.StringVar()
+        keyword_entry = ttk.Entry(frame, textvariable=keyword_var, justify="right")
+        keyword_entry.grid(row=1, column=0, sticky="ew", pady=(0, 12))
+
+        ttk.Label(frame, text="تعداد آگهی موردنظر").grid(row=2, column=0, sticky="e", pady=(0, 4))
+        count_var = tk.StringVar(value=str(self.config_data.get("max_ads_per_run", 10)))
+        count_entry = ttk.Entry(frame, textvariable=count_var, justify="center")
+        count_entry.grid(row=3, column=0, sticky="ew", pady=(0, 12))
+
+        ttk.Label(frame, text="متن پیام (ارسال فقط پس از تأیید و احراز رضایت)").grid(
+            row=4, column=0, sticky="e", pady=(0, 4)
+        )
+        message_box = tk.Text(frame, height=4, wrap="word")
+        message_box.grid(row=5, column=0, sticky="nsew", pady=(0, 10))
+        message_box.insert("1.0", self.config_data.get("message", "سلام"))
+        frame.rowconfigure(5, weight=1)
+
+        def begin():
+            try:
+                request = normalize_keyword_request({
+                    "keyword": keyword_var.get(),
+                    "target_count": count_var.get(),
+                    "message": message_box.get("1.0", "end").strip(),
+                })
+            except ValueError as exc:
+                messagebox.showerror("ورودی نامعتبر", str(exc), parent=dialog)
+                return
+            if self._collection_pending or self._details_pending or (
+                self.thread and self.thread.is_alive() and getattr(self.worker, "collecting", False)
+            ):
+                messagebox.showwarning("عملیات فعال است", "ابتدا عملیات جاری را تمام یا متوقف کنید.", parent=dialog)
+                return
+            self.config_data["message"] = request["message"] or self.config_data.get("message", "سلام")
+            self.config_data["max_ads_per_run"] = request["target_count"]
+            self._save_profile_config()
+            if not self.thread or not self.thread.is_alive():
+                self.start()
+            if not self.thread or not self.thread.is_alive():
+                messagebox.showerror("Chrome", "مرورگر راه‌اندازی نشد؛ گزارش وضعیت را بررسی کنید.", parent=dialog)
+                return
+            self._collection_pending = True
+            self.controller.command("keyword_search", request)
+            self.open_legacy_workspace()
+            dialog.destroy()
+
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=6, column=0, sticky="ew")
+        ttk.Button(buttons, text="شروع جستجو و استخراج", command=begin).pack(side="right")
+        ttk.Button(buttons, text="انصراف", command=dialog.destroy).pack(side="right", padx=8)
+        keyword_entry.focus_set()
+        dialog.bind("<Return>", lambda _event: begin())
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
 
     def _profile_label(self, profile):
         return f"{profile['name']}  [{profile['id']}]"
