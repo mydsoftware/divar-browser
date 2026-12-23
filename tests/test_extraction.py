@@ -79,7 +79,7 @@ class DetailExtractionTests(unittest.TestCase):
         self.assertIn("اطلاعات تماس", CONTACT_BUTTON_CLICK_JS)
         self.assertIn("controls[0].click()", CONTACT_BUTTON_CLICK_JS)
         self.assertIn("a[href^=\"tel:\"]", PHONE_VISIBLE_JS)
-        self.assertIn("phonePattern", PHONE_VISIBLE_JS)
+        self.assertIn("const pattern", PHONE_VISIBLE_JS)
 
     def test_reveal_contact_number_clicks_exact_control_and_waits_for_phone(self):
         class FakePage:
