@@ -11,7 +11,7 @@ DEFAULT_CONFIG = {
     "group_url": "https://divar.ir/s/dezful/buy-residential",
     "message": "سلام",
     "profile_dir": "chrome_profile",
-    "max_ads_per_run": 10,
+    "max_ads_per_run": 30,
     "max_scrolls": 100,
     "delay_seconds": 8,
 }
