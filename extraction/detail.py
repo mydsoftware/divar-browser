@@ -99,16 +99,16 @@ DETAIL_PAYLOAD_JS = r"""() => {
   // Capture a phone number only after it is visibly rendered in the ad page.
   const toLatinDigits = (value) => String(value || '').replace(/[۰-۹٠-٩]/g, (digit) =>
     String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10));
-  const normalizePhone = (value) => toLatinDigits(value).replace(/[^+\\d]/g, '');
+  const normalizePhone = (value) => toLatinDigits(value).replace(/[^+\d]/g, '');
   const validPhone = (value) =>
-    /^(?:(?:\\+98|0098|98)?9\\d{9}|0\\d{9,10})$/.test(value);
+    /^(?:(?:\+98|0098|98)?9\d{9}|0\d{9,10})$/.test(value);
   const phoneCandidates = new Set(
     Array.from(document.querySelectorAll('a[href^="tel:"]'))
       .filter(isVisible)
       .map((node) => normalizePhone(node.getAttribute('href').slice(4)))
       .filter(validPhone)
   );
-  const phonePattern = /(?:(?:\\+?98|0098)[\\s-]*)?0?9(?:[\\s-]*[۰-۹٠-٩\\d]){9}|0[۰-۹٠-٩\\d]{2,3}(?:[\\s-]*[۰-۹٠-٩\\d]){7,8}/g;
+  const phonePattern = /(?:(?:\+?98|0098)[\s-]*)?0?9(?:[\s-]*[۰-۹٠-٩\d]){9}|0[۰-۹٠-٩\d]{2,3}(?:[\s-]*[۰-۹٠-٩\d]){7,8}/g;
   for (const node of document.querySelectorAll('button, [role="button"], span, div')) {
     if (!isVisible(node)) continue;
     const value = node.innerText || '';
@@ -269,7 +269,7 @@ def parse_detail_payload(payload, expected_url=None):
 
 
 CONTACT_BUTTON_CLICK_JS = r"""() => {
-  const normalize = (value) => String(value || '').replace(/\\s+/g, ' ').trim();
+  const normalize = (value) => String(value || '').replace(/\s+/g, ' ').trim();
   const visible = (el) => {
     const rect = el.getBoundingClientRect();
     const style = getComputedStyle(el);
@@ -299,13 +299,13 @@ PHONE_VISIBLE_JS = r"""() => {
       style.display !== 'none' && style.visibility !== 'hidden';
   };
   const digits = (value) => String(value || '').replace(/[۰-۹٠-٩]/g, (digit) =>
-    String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10)).replace(/[^+\\d]/g, '');
+    String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10)).replace(/[^+\d]/g, '');
   const valid = (value) =>
-    /^(?:(?:\\+98|0098|98)?9\\d{9}|0\\d{9,10})$/.test(value);
+    /^(?:(?:\+98|0098|98)?9\d{9}|0\d{9,10})$/.test(value);
   for (const link of document.querySelectorAll('a[href^="tel:"]')) {
     if (visible(link) && valid(digits(link.getAttribute('href').slice(4)))) return true;
   }
-  const pattern = /(?:(?:\\+?98|0098)[\\s-]*)?0?9(?:[\\s-]*[۰-۹٠-٩\\d]){9}|0[۰-۹٠-٩\\d]{2,3}(?:[\\s-]*[۰-۹٠-٩\\d]){7,8}/g;
+  const pattern = /(?:(?:\+?98|0098)[\s-]*)?0?9(?:[\s-]*[۰-۹٠-٩\d]){9}|0[۰-۹٠-٩\d]{2,3}(?:[\s-]*[۰-۹٠-٩\d]){7,8}/g;
   for (const node of document.querySelectorAll('button, [role="button"], span, div')) {
     if (!visible(node)) continue;
     const value = node.innerText || '';
