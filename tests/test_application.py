@@ -93,6 +93,16 @@ class KeywordSearchDialogContractTests(unittest.TestCase):
         self.assertIn('self.controller.command("process_urls", [record["url"]])', source)
         self.assertIn('self.controller.command("process_urls", selected_urls)', source)
 
+    def test_keyword_results_offer_profile_scoped_excel_export(self):
+        from pathlib import Path
+
+        source = Path("ui/app.py").read_text(encoding="utf-8")
+        self.assertIn("from extraction.excel_export import export_records", source)
+        self.assertIn('text="ذخیره در Excel"', source)
+        self.assertIn('self.config_data.get("_excel_export_file")', source)
+        self.assertIn('profile_id=self.config_data.get("_profile_id", self.active_profile_id)', source)
+        self.assertIn('profile_name=self.config_data.get("_profile_name", "")', source)
+
     def test_worker_accepts_explicit_reviewed_keyword_urls_for_chat_processing(self):
         from pathlib import Path
 
