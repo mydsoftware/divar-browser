@@ -309,74 +309,8 @@ class BrowserWorker:
             )
         return f"https://divar.ir/s/{parts[1]}"
 
-    def _click_first_search_suggestion(self):
-        """Click the first option inside Divar's actual autocomplete container."""
-        clicked = self.page.evaluate("""() => {
-            const input = document.querySelector(
-                'input[name="search"][placeholder="جستجو در همهٔ آگهی‌ها"]'
-            ) || document.querySelector('input[name="search"]');
-            if (!input) return {ok:false, reason:'search_input_missing'};
-
-            const visible = (el) => {
-                if (!el || !el.getBoundingClientRect) return false;
-                const r = el.getBoundingClientRect();
-                const s = getComputedStyle(el);
-                return r.width > 0 && r.height > 0 &&
-                    s.display !== 'none' && s.visibility !== 'hidden' &&
-                    s.opacity !== '0';
-            };
-            const controlled = (
-                input.getAttribute('aria-controls') ||
-                input.getAttribute('aria-owns') || ''
-            ).split(/\s+/).filter(Boolean);
-            const roots = controlled
-                .map(id => document.getElementById(id))
-                .filter(visible);
-            const containers = Array.from(document.querySelectorAll(
-                '[role="listbox"], [data-testid*="suggest"], ' +
-                '[class*="suggestion"], [class*="suggest"], [class*="autocomplete"]'
-            )).filter(visible);
-            const scopes = [...new Set([...roots, ...containers])];
-            const unique = (items) => [...new Set(items)];
-            let options = unique(scopes.flatMap(root =>
-                Array.from(root.querySelectorAll('[role="option"]'))
-            )).filter(el => visible(el) &&
-                (el.innerText || el.textContent || '').trim());
-
-            if (!options.length) {
-                options = unique(scopes.flatMap(root =>
-                    Array.from(root.querySelectorAll(
-                        'a[href], button, [role="button"], li'
-                    ))
-                )).filter(el => visible(el) &&
-                    (el.innerText || el.textContent || '').trim() &&
-                    !el.closest('header, footer, nav'));
-            }
-            if (!options.length) {
-                options = Array.from(document.querySelectorAll('[role="option"]'))
-                    .filter(el => visible(el) &&
-                    (el.innerText || el.textContent || '').trim());
-            }
-            const first = options[0];
-            if (!first) return {
-                ok:false, reason:'suggestion_not_found',
-                controlled, containerCount:containers.length
-            };
-            const text = (first.innerText || first.textContent || '').trim()
-                .replace(/\s+/g, ' ').slice(0, 180);
-            first.click();
-            return {ok:true, text};
-        }""")
-        if not clicked or not clicked.get("ok"):
-            reason = (clicked or {}).get("reason", "unknown")
-            raise RuntimeError(
-                "اولین پیشنهاد جستجو در فهرست autocomplete پیدا نشد "
-                f"(reason={reason}). از دکمه «بررسی ساختار صفحه» برای ثبت DOM استفاده کنید."
-            )
-        return clicked.get("text", "")
-
     def search_by_keyword(self, request):
-        """Search in the already-open city listing, click the first suggestion, then extract."""
+        """Search in the already-open city listing by pressing Enter, then extract."""
         from extraction.search import normalize_keyword_request
 
         try:
@@ -430,7 +364,6 @@ class BrowserWorker:
             before_url = self.page.url
             before_links = self._read_listing_state().get("links", [])
             visible[0].fill(spec["keyword"], timeout=10000)
-            self.page.wait_for_timeout(900)
             if self.stop_event.is_set():
                 self.emit("collection_stopped", "user")
                 return
@@ -438,10 +371,11 @@ class BrowserWorker:
                 self.emit("collection_stopped", "http_429")
                 return
 
-            selected_text = self._click_first_search_suggestion()
+            # Submit the entered keyword directly; autocomplete selection is not required.
+            visible[0].press("Enter", timeout=10000)
             self.emit(
                 "status",
-                f"اولین پیشنهاد «{selected_text}» انتخاب شد؛ منتظر نتایج جستجو هستم..."
+                f"کلید Enter برای جستجوی «{spec['keyword']}» زده شد؛ منتظر نتایج هستم..."
             )
             try:
                 self.page.wait_for_function(
