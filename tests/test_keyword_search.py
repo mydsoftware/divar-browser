@@ -4,13 +4,20 @@ from extraction.search import normalize_keyword_request
 
 
 class FakeSearchLocator:
-    def __init__(self, page, count=1):
+    def __init__(self, page, count=1, entries=None):
         self.page = page
         self.value = ""
         self.visible_count = count
+        self.entries = entries or [{
+            "index": 0, "visible": True, "disabled": False,
+            "label": "جستجو در همهٔ آگهی‌ها", "tag": "input"
+        }]
 
     def count(self):
         return self.visible_count
+
+    def evaluate_all(self, _script):
+        return self.entries
 
     def nth(self, _index):
         return self
@@ -35,12 +42,14 @@ class FakeSearchPage:
         self.locator_instance = FakeSearchLocator(self, search_count)
         self.suggestion_locator = FakeSearchLocator(self, 1)
         self.first_suggestion_clicked = False
+        self.visited_urls = []
 
     def goto(self, url, **_kwargs):
         self.url = url
+        self.visited_urls.append(url)
 
     def locator(self, _selector):
-        if "input[type" in _selector:
+        if "input" in _selector:
             return self.locator_instance
         return self.suggestion_locator
 
@@ -50,6 +59,9 @@ class FakeSearchPage:
         raise AssertionError(f"Unexpected role: {role}")
 
     def wait_for_function(self, _script, timeout=None):
+        return True
+
+    def wait_for_load_state(self, _state, timeout=None):
         return True
 
     def wait_for_url(self, predicate, timeout=None):
@@ -62,11 +74,13 @@ class KeywordSearchWorkerTests(unittest.TestCase):
         import queue
         from browser.worker import BrowserWorker
 
-        worker = BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {})
+        worker = BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {
+            "group_url": "https://divar.ir/s/dezful/buy-residential"
+        })
         worker.page = FakeSearchPage(search_count=2)
         worker.search_by_keyword({"keyword": "خانه", "target_count": 3})
         self.assertEqual(worker.ads, [])
-        self.assertEqual(worker.page.url, "https://divar.ir")
+        self.assertEqual(worker.page.url, "https://divar.ir/s/dezful")
         initial_event = worker.events.get_nowait()
         self.assertEqual(initial_event.kind, "status")
         event = worker.events.get_nowait()
@@ -84,11 +98,14 @@ class KeywordSearchWorkerTests(unittest.TestCase):
             def extract_details(self):
                 self.details_called = True
 
-        worker = Worker(queue.Queue(), queue.Queue(), queue.Queue(), {})
+        worker = Worker(queue.Queue(), queue.Queue(), queue.Queue(), {
+            "group_url": "https://divar.ir/s/dezful/buy-residential"
+        })
         worker.page = FakeSearchPage()
         worker.search_by_keyword({
             "keyword": "آپارتمان دزفول", "target_count": 7, "message": "سلام"
         })
+        self.assertEqual(worker.page.visited_urls[0], "https://divar.ir/s/dezful")
         self.assertEqual(worker.page.url, "https://divar.ir/s/keyword-results")
         self.assertEqual(worker.page.locator_instance.value, "آپارتمان دزفول")
         self.assertTrue(worker.page.first_suggestion_clicked)
@@ -126,3 +143,22 @@ class KeywordSearchValidationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_city_url_is_derived_from_configured_group_url(self):
+        import queue
+        from browser.worker import BrowserWorker
+
+        worker = BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {
+            "group_url": "https://divar.ir/s/ahvaz/rent-residential"
+        })
+        self.assertEqual(worker._configured_city_search_url(), "https://divar.ir/s/ahvaz")
+
+    def test_rejects_group_url_without_a_divar_city_path(self):
+        import queue
+        from browser.worker import BrowserWorker
+
+        worker = BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {
+            "group_url": "https://divar.ir/v/some-ad"
+        })
+        with self.assertRaisesRegex(RuntimeError, "شهر از تنظیمات فعلی قابل تشخیص نیست"):
+            worker._configured_city_search_url()
