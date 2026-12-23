@@ -118,6 +118,8 @@ class BrowserWorker:
                         except Exception as exc:
                             self.config.pop("_active_filter_spec", None)
                             self.emit("error", f"فیلتر اجرا نشد: {exc}")
+                    elif cmd[0] == "keyword_search":
+                        self.search_by_keyword(cmd[1])
                     elif cmd[0] == "extract_details":
                         self.extract_details()
                     elif cmd[0] == "process":
@@ -281,6 +283,60 @@ class BrowserWorker:
             self.emit("error", f"خطا در جمع‌آوری: {exc}")
         finally:
             self.collecting = False
+
+    def search_by_keyword(self, request):
+        """Search through Divar's visible UI, collect a bounded result set, then extract details."""
+        from extraction.search import normalize_keyword_request
+
+        try:
+            spec = normalize_keyword_request(request)
+            if self.rate_limited.is_set():
+                self.emit("collection_stopped", "http_429")
+                return
+            self.emit("status", f"در حال باز کردن جستجوی دیوار برای «{spec['keyword']}»...")
+            self.page.goto("https://divar.ir", wait_until="domcontentloaded", timeout=60000)
+            if self.rate_limited.is_set():
+                self.emit("collection_stopped", "http_429")
+                return
+
+            candidates = self.page.locator(
+                'input[type="search"], input[placeholder*="جستجو"], '
+                'input[aria-label*="جستجو"], [role="searchbox"]'
+            )
+            visible = []
+            for index in range(candidates.count()):
+                item = candidates.nth(index)
+                try:
+                    if item.is_visible() and item.is_enabled():
+                        visible.append(item)
+                except Exception:
+                    continue
+            if len(visible) != 1:
+                raise RuntimeError(
+                    "کادر جستجوی یکتای قابل مشاهده در رابط دیوار پیدا نشد؛ "
+                    "هیچ URL جستجویی حدس زده نشد. ساختار صفحه را بررسی کنید."
+                )
+
+            visible[0].fill(spec["keyword"], timeout=7000)
+            visible[0].press("Enter", timeout=7000)
+            try:
+                self.page.wait_for_url(lambda url: "/s/" in url, timeout=20000)
+            except PlaywrightTimeoutError as exc:
+                raise RuntimeError(
+                    "پس از ثبت عبارت، صفحه نتایج جستجو باز نشد؛ "
+                    "ممکن است نیاز به ورود یا تکمیل دستی رابط باشد."
+                ) from exc
+            if self.rate_limited.is_set():
+                self.emit("collection_stopped", "http_429")
+                return
+            self.config["message"] = spec["message"] or self.config.get("message", "سلام")
+            self.config["max_ads_per_run"] = spec["target_count"]
+            self.emit("status", f"جستجو انجام شد؛ جمع‌آوری حداکثر {spec['target_count']} آگهی آغاز می‌شود.")
+            self.collect(spec["target_count"])
+            if self.ads and not self.stop_event.is_set() and not self.rate_limited.is_set():
+                self.extract_details()
+        except Exception as exc:
+            self.emit("error", f"جستجوی کلمه کلیدی انجام نشد: {exc}")
 
     def extract_details(self):
         """Extract public detail metadata for the current URL list; never send messages."""
