@@ -20,7 +20,7 @@ class ProfileStore:
     RUNTIME_KEYS = {
         "_profile_id", "_profile_name", "_profile_dir", "_db_path",
         "_extracted_ids_file", "_authorized_ad_ids_file",
-        "_diagnostics_dir", "_extracted_details_file", "_config_path",
+        "_diagnostics_dir", "_extracted_details_file", "_excel_export_file", "_config_path",
     }
 
     def __init__(self, root: Path, defaults: dict):
@@ -160,6 +160,7 @@ class ProfileStore:
             "authorized": data_dir / "authorized_ad_ids.txt",
             "diagnostics": data_dir / "diagnostics",
             "details": data_dir / "extracted_ad_details.jsonl",
+            "excel": data_dir / "exports" / "extracted_ads.xlsx",
         }
 
     def load_config(self, profile_id=None):
@@ -184,6 +185,7 @@ class ProfileStore:
             "_authorized_ad_ids_file": str(paths["authorized"]),
             "_diagnostics_dir": str(paths["diagnostics"]),
             "_extracted_details_file": str(paths["details"]),
+            "_excel_export_file": str(paths["excel"]),
             "_config_path": str(paths["config_path"]),
         })
         return config

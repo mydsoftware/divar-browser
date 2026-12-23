@@ -3,7 +3,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from extraction.detail import DETAIL_PAYLOAD_JS, parse_detail_payload
+from extraction.detail import (
+    CONTACT_BUTTON_CLICK_JS, DETAIL_PAYLOAD_JS, PHONE_VISIBLE_JS,
+    parse_detail_payload, reveal_contact_number,
+)
 from extraction.listing import normalize_ad_url, normalize_listing_items
 from extraction.repository import DetailRepository
 from filters.engine import collect_matching_ad_items
@@ -67,7 +70,57 @@ class DetailExtractionTests(unittest.TestCase):
         self.assertEqual(record["image_urls"], [
             "https://img.example/a.jpg", "https://img.example/b.jpg"
         ])
-        self.assertNotIn("phone", record)
+        self.assertEqual(record["phone"], "")
+
+    def test_dom_extracts_visible_phone_numbers_after_contact_reveal(self):
+        self.assertIn("a[href^=\"tel:\"]", DETAIL_PAYLOAD_JS)
+        self.assertIn("phonePattern", DETAIL_PAYLOAD_JS)
+        self.assertIn("validPhone", DETAIL_PAYLOAD_JS)
+        self.assertIn("اطلاعات تماس", CONTACT_BUTTON_CLICK_JS)
+        self.assertIn("control.click()", CONTACT_BUTTON_CLICK_JS)
+        self.assertIn("data-myd-contact-scope", CONTACT_BUTTON_CLICK_JS)
+        self.assertIn("scope.querySelectorAll", PHONE_VISIBLE_JS)
+        self.assertIn("a[href^=\"tel:\"]", PHONE_VISIBLE_JS)
+        self.assertIn("const pattern", PHONE_VISIBLE_JS)
+
+    def test_reveal_contact_number_clicks_exact_control_and_waits_for_phone(self):
+        class FakePage:
+            def __init__(self):
+                self.evaluate_calls = []
+                self.waited = False
+            def evaluate(self, script):
+                self.evaluate_calls.append(script)
+                if script == PHONE_VISIBLE_JS:
+                    return False
+                return {"status": "clicked"}
+            def wait_for_function(self, script, timeout=None):
+                self.waited = script == PHONE_VISIBLE_JS and timeout == 7000
+
+        page = FakePage()
+        self.assertEqual(reveal_contact_number(page), "revealed")
+        self.assertTrue(page.waited)
+        self.assertEqual(page.evaluate_calls, [PHONE_VISIBLE_JS, CONTACT_BUTTON_CLICK_JS])
+
+    def test_reveal_contact_number_does_not_click_when_phone_is_already_visible(self):
+        class FakePage:
+            def __init__(self):
+                self.calls = []
+            def evaluate(self, script):
+                self.calls.append(script)
+                return True
+
+        page = FakePage()
+        self.assertEqual(reveal_contact_number(page), "already_visible")
+        self.assertEqual(page.calls, [PHONE_VISIBLE_JS])
+
+    def test_phone_field_is_backward_compatible_and_optional(self):
+        payload = {"url": "https://divar.ir/v/phone-ad", "title": "عنوان", "phone": "+982161234567"}
+        record = parse_detail_payload(payload)
+        self.assertEqual(record["phone"], "+982161234567")
+        self.assertEqual(record["phone_status"], "not_checked")
+        old_record = parse_detail_payload({"url": "https://divar.ir/v/old-ad", "title": "قدیمی"})
+        self.assertEqual(old_record["phone"], "")
+        self.assertEqual(old_record["phone_status"], "not_checked")
 
     def test_dom_collector_pairs_divar_grouped_table_cells_by_column(self):
         self.assertIn("table.querySelector('tr.kt-group-row__heading')", DETAIL_PAYLOAD_JS)

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
 from extraction.listing import normalize_ad_url
 
 
@@ -88,6 +90,40 @@ DETAIL_PAYLOAD_JS = r"""() => {
       return true;
     } catch (_) { return false; }
   };
+  const isVisible = (el) => {
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return rect.width > 0 && rect.height > 0 &&
+      style.display !== 'none' && style.visibility !== 'hidden';
+  };
+  // Capture a phone number only after it is visibly rendered in the ad page.
+  const toLatinDigits = (value) => String(value || '').replace(/[۰-۹٠-٩]/g, (digit) =>
+    String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10));
+  const normalizePhone = (value) => toLatinDigits(value).replace(/[^+\d]/g, '');
+  const validPhone = (value) =>
+    /^(?:(?:\+98|0098|98)?9\d{9}|0\d{9,10})$/.test(value);
+  const contactScope = document.querySelector('[data-myd-contact-scope="true"]') ||
+    Array.from(document.querySelectorAll('[role="dialog"], dialog')).find(isVisible);
+  const phoneCandidates = new Set();
+  if (contactScope) {
+    for (const node of contactScope.querySelectorAll('a[href^="tel:"]')) {
+      if (isVisible(node)) {
+        const normalized = normalizePhone(node.getAttribute('href').slice(4));
+        if (validPhone(normalized)) phoneCandidates.add(normalized);
+      }
+    }
+    const phonePattern = /(?:(?:\+?98|0098)[\s-]*)?0?9(?:[\s-]*[۰-۹٠-٩\d]){9}|0[۰-۹٠-٩\d]{2,3}(?:[\s-]*[۰-۹٠-٩\d]){7,8}/g;
+    for (const node of contactScope.querySelectorAll('button, [role="button"], span, div')) {
+      if (!isVisible(node)) continue;
+      const value = node.innerText || '';
+      if (!value || value.length > 40) continue;
+      for (const match of value.matchAll(phonePattern)) {
+        const normalized = normalizePhone(match[0]);
+        if (validPhone(normalized)) phoneCandidates.add(normalized);
+      }
+    }
+  }
+  const visiblePhone = phoneCandidates.size === 1 ? [...phoneCandidates][0] : '';
   const images = Array.from(document.images).map((img) => img.currentSrc || img.src || '')
     .filter(isLikelyAdImage);
   const ogImage = meta('meta[property="og:image"]');
@@ -101,6 +137,7 @@ DETAIL_PAYLOAD_JS = r"""() => {
     pricePerMeter: priceRow('قیمت هر متر'),
     currency: meta('meta[property="product:price:currency"]') || meta('meta[property="og:price:currency"]') || (priceRow('قیمت کل').includes('تومان') ? 'تومان' : ''),
     location: parsedLocation,
+    phone: visiblePhone,
     jsonLd,
     attributes: [...pairs, ...features],
     imageUrls: Array.from(new Set(images)).slice(0, 40)
@@ -224,6 +261,8 @@ def parse_detail_payload(payload, expected_url=None):
         "price_per_meter": _first(payload.get("pricePerMeter")),
         "currency": _first(payload.get("currency"), offers.get("priceCurrency")),
         "location": _first(payload.get("location"), location),
+        "phone": _first(payload.get("phone")),
+        "phone_status": _first(payload.get("phone_status"), "not_checked"),
         "attributes": attributes,
         "image_urls": image_urls,
         "schema_types": sorted({
@@ -234,7 +273,91 @@ def parse_detail_payload(payload, expected_url=None):
     }
 
 
+CONTACT_BUTTON_CLICK_JS = r"""() => {
+  const normalize = (value) => String(value || '').replace(/\s+/g, ' ').trim();
+  const visible = (el) => {
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return rect.width > 0 && rect.height > 0 &&
+      style.display !== 'none' && style.visibility !== 'hidden';
+  };
+  const controls = Array.from(document.querySelectorAll('button, [role="button"], a'))
+    .filter(visible)
+    .filter((el) => normalize(el.innerText) === 'اطلاعات تماس' ||
+      normalize(el.getAttribute('aria-label')) === 'اطلاعات تماس' ||
+      normalize(el.getAttribute('title')) === 'اطلاعات تماس');
+  if (controls.length === 0) return {status: 'not_found'};
+  if (controls.length > 1) return {status: 'ambiguous'};
+  const control = controls[0];
+  if (control.disabled || control.getAttribute('aria-disabled') === 'true') {
+    return {status: 'disabled'};
+  }
+  // Restrict extraction to the contact control's own nearby container so a
+  // signed-in user's phone elsewhere in the page can never be mistaken for the seller's.
+  let scope = control;
+  for (let depth = 0; depth < 5; depth++) {
+    const parent = scope.parentElement;
+    if (!parent || parent === document.body) break;
+    const text = normalize(parent.innerText);
+    if (text.length > 600) break;
+    scope = parent;
+    if (scope.matches('section, article, [role="region"]')) break;
+  }
+  scope.setAttribute('data-myd-contact-scope', 'true');
+  control.click();
+  return {status: 'clicked'};
+}""";
+
+
+PHONE_VISIBLE_JS = r"""() => {
+  const visible = (el) => {
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return rect.width > 0 && rect.height > 0 &&
+      style.display !== 'none' && style.visibility !== 'hidden';
+  };
+  const digits = (value) => String(value || '').replace(/[۰-۹٠-٩]/g, (digit) =>
+    String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10)).replace(/[^+\d]/g, '');
+  const valid = (value) =>
+    /^(?:(?:\+98|0098|98)?9\d{9}|0\d{9,10})$/.test(value);
+  const scope = document.querySelector('[data-myd-contact-scope="true"]') ||
+    Array.from(document.querySelectorAll('[role="dialog"], dialog')).find(visible);
+  if (!scope) return false;
+  for (const link of scope.querySelectorAll('a[href^="tel:"]')) {
+    if (visible(link) && valid(digits(link.getAttribute('href').slice(4)))) return true;
+  }
+  const pattern = /(?:(?:\+?98|0098)[\s-]*)?0?9(?:[\s-]*[۰-۹٠-٩\d]){9}|0[۰-۹٠-٩\d]{2,3}(?:[\s-]*[۰-۹٠-٩\d]){7,8}/g;
+  for (const node of scope.querySelectorAll('button, [role="button"], span, div')) {
+    if (!visible(node)) continue;
+    const value = node.innerText || '';
+    if (!value || value.length > 40) continue;
+    for (const match of value.matchAll(pattern)) if (valid(digits(match[0]))) return true;
+  }
+  return false;
+}""";
+
+
+def reveal_contact_number(page, timeout_ms=7000):
+    """Click the exact visible contact control and wait for a rendered phone number."""
+    if page.evaluate(PHONE_VISIBLE_JS):
+        return "already_visible"
+    result = page.evaluate(CONTACT_BUTTON_CLICK_JS) or {}
+    status = result.get("status", "not_found")
+    if status != "clicked":
+        return status
+    try:
+        page.wait_for_function(PHONE_VISIBLE_JS, timeout=timeout_ms)
+    except Exception as exc:
+        # A timeout is a per-ad contact failure, not a reason to discard other details.
+        if isinstance(exc, PlaywrightTimeoutError):
+            return "number_not_found"
+        raise
+    return "revealed"
+
+
 def extract_detail_payload(page, expected_url):
-    """Read current page metadata after navigation; caller owns navigation and safety."""
+    """Reveal the visible contact number when available, then read the ad snapshot."""
+    phone_status = reveal_contact_number(page)
     raw = page.evaluate(DETAIL_PAYLOAD_JS)
+    raw["phone_status"] = phone_status
     return parse_detail_payload(raw, expected_url=expected_url)

@@ -43,6 +43,7 @@ from filters.spec import normalize_filter_spec
 from extraction.detail import extract_detail_payload
 from extraction.listing import normalize_listing_items
 from extraction.repository import DetailRepository
+from extraction.excel_export import export_records
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "divar_assistant.db"
@@ -62,6 +63,7 @@ class BrowserWorker:
         self.processing = False
         self.rate_limited = threading.Event()
         self.collecting = False
+        self.active_keyword = ""
 
     def emit(self, kind, value=None):
         self.events.put(AppEvent(kind, value))
@@ -118,6 +120,8 @@ class BrowserWorker:
                         except Exception as exc:
                             self.config.pop("_active_filter_spec", None)
                             self.emit("error", f"فیلتر اجرا نشد: {exc}")
+                    elif cmd[0] == "keyword_search":
+                        self.search_by_keyword(cmd[1])
                     elif cmd[0] == "extract_details":
                         self.extract_details()
                     elif cmd[0] == "process":
@@ -132,6 +136,13 @@ class BrowserWorker:
                             self.processing = True
                             try:
                                 self.process_one(cmd[1])
+                            finally:
+                                self.processing = False
+                    elif cmd[0] == "process_urls":
+                        if not self.processing:
+                            self.processing = True
+                            try:
+                                self.process_urls(cmd[1])
                             finally:
                                 self.processing = False
                     elif cmd[0] == "stop":
@@ -282,6 +293,133 @@ class BrowserWorker:
         finally:
             self.collecting = False
 
+    def _configured_city_search_url(self):
+        """Build the city landing URL from the configured Divar search URL."""
+        from urllib.parse import urlsplit
+
+        configured_url = str(self.config.get("group_url") or "").strip()
+        if not configured_url:
+            raise RuntimeError(
+                "شهر جستجو مشخص نیست؛ ابتدا یک آدرس آگهی/گروه از شهر موردنظر را در فرم فعلی تنظیم کنید."
+            )
+        parsed = urlsplit(configured_url)
+        host = (parsed.hostname or "").lower()
+        parts = [part for part in parsed.path.split("/") if part]
+        if (
+            parsed.scheme not in ("http", "https")
+            or not (host == "divar.ir" or host.endswith(".divar.ir"))
+            or len(parts) < 2
+            or parts[0] != "s"
+            or not parts[1]
+        ):
+            raise RuntimeError(
+                "شهر از تنظیمات فعلی قابل تشخیص نیست. آدرس گروه باید از نوع "
+                "https://divar.ir/s/<city>/... باشد."
+            )
+        return f"https://divar.ir/s/{parts[1]}"
+
+    def search_by_keyword(self, request):
+        """Search in the already-open city listing by pressing Enter, then extract."""
+        self.active_keyword = str(request.get("keyword") or "").strip()
+        from extraction.search import normalize_keyword_request
+
+        try:
+            spec = normalize_keyword_request(request)
+            if self.page is None:
+                raise RuntimeError("مرورگر آماده نیست.")
+            if self.rate_limited.is_set():
+                self.emit("collection_stopped", "http_429")
+                return
+
+            # BrowserWorker.run() opens config['group_url'] before processing commands.
+            # Keep that city/category page; only fall back to its city landing page if needed.
+            current_url = str(self.page.url or "")
+            self.emit("status", f"در حال جستجوی «{spec['keyword']}» در کادر اصلی دیوار...")
+            if "/s/" not in current_url:
+                city_url = self._configured_city_search_url()
+                self.emit("status", f"در حال باز کردن صفحه شهر برای جستجوی «{spec['keyword']}»...")
+                self.page.goto(city_url, wait_until="domcontentloaded", timeout=60000)
+
+            self.page.wait_for_function(
+                """() => {
+                    const el = document.querySelector(
+                        'input[name="search"][placeholder="جستجو در همهٔ آگهی‌ها"]'
+                    ) || document.querySelector('input[name="search"]');
+                    if (!el) return false;
+                    const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+                    return r.width > 0 && r.height > 0 &&
+                        s.display !== 'none' && s.visibility !== 'hidden' &&
+                        !el.disabled;
+                }""",
+                timeout=15000,
+            )
+            exact = self.page.locator(
+                'input[name="search"][placeholder="جستجو در همهٔ آگهی‌ها"]'
+            )
+            candidates = exact if exact.count() else self.page.locator('input[name="search"]')
+            visible = []
+            for index in range(candidates.count()):
+                item = candidates.nth(index)
+                try:
+                    if item.is_visible() and item.is_enabled():
+                        visible.append(item)
+                except Exception:
+                    continue
+            if len(visible) != 1:
+                raise RuntimeError(
+                    "کادر جستجوی آگهی دیوار با مشخصات input[name='search'] "
+                    "به‌صورت یکتا و قابل مشاهده پیدا نشد."
+                )
+
+            before_url = self.page.url
+            before_links = self._read_listing_state().get("links", [])
+            visible[0].fill(spec["keyword"], timeout=10000)
+            if self.stop_event.is_set():
+                self.emit("collection_stopped", "user")
+                return
+            if self.rate_limited.is_set():
+                self.emit("collection_stopped", "http_429")
+                return
+
+            # Submit the entered keyword directly; autocomplete selection is not required.
+            visible[0].press("Enter", timeout=10000)
+            self.emit(
+                "status",
+                f"کلید Enter برای جستجوی «{spec['keyword']}» زده شد؛ منتظر نتایج هستم..."
+            )
+            try:
+                self.page.wait_for_function(
+                    """({url, links}) => {
+                        if (location.href !== url) return true;
+                        const normalize = value => value.split('?')[0].split('#')[0];
+                        const current = Array.from(document.querySelectorAll('a[href*="/v/"]'))
+                            .map(a => normalize(a.href));
+                        const known = links.map(normalize);
+                        return current.length > 0 &&
+                            (current.length !== known.length ||
+                             current.some((href, i) => href !== known[i]));
+                    }""",
+                    arg={"url": before_url, "links": before_links},
+                    timeout=20000,
+                )
+            except PlaywrightTimeoutError as exc:
+                raise RuntimeError(
+                    "پس از فشردن Enter، تغییر URL یا بارگذاری نتایج جدید تأیید نشد؛ "
+                    "برای جلوگیری از استخراج صفحه قبلی، عملیات متوقف شد."
+                ) from exc
+
+            if self.rate_limited.is_set():
+                self.emit("collection_stopped", "http_429")
+                return
+            self.config["message"] = spec["message"] or self.config.get("message", "سلام")
+            self.config["max_ads_per_run"] = spec["target_count"]
+            self.emit("status", f"نتایج جستجو آماده شد؛ جمع‌آوری حداکثر {spec['target_count']} آگهی آغاز می‌شود.")
+            self.collect(spec["target_count"])
+            if self.ads and not self.stop_event.is_set() and not self.rate_limited.is_set():
+                self.extract_details()
+        except Exception as exc:
+            self.emit("error", f"جستجوی کلمه کلیدی انجام نشد: {exc}")
+
     def extract_details(self):
         """Extract public detail metadata for the current URL list; never send messages."""
         if not self.ads:
@@ -295,7 +433,7 @@ class BrowserWorker:
             self.emit("error", "مسیر ذخیره جزئیات این پروفایل تنظیم نشده است.")
             return
         repository = DetailRepository(output_path)
-        records, errors = 0, 0
+        records, errors, excel_errors = 0, 0, 0
         total = len(self.ads)
         self.emit("status", f"استخراج جزئیات {total} آگهی شروع شد؛ برای توقف از دکمه توقف استفاده کنید.")
         try:
@@ -339,14 +477,41 @@ class BrowserWorker:
                         raise ValueError("صفحه آگهی بارگذاری نشد یا دیوار صفحه عمومی/محدودیت نمایش داده است؛ رکورد ناقص ذخیره نشد.")
                     repository.append(record)
                     records += 1
-                    self.emit("detail_progress", f"{index}/{total}: جزئیات ذخیره شد.")
+                    excel_path = self.config.get("_excel_export_file")
+                    excel_saved = False
+                    if excel_path:
+                        try:
+                            export_records(
+                                [record],
+                                excel_path,
+                                profile_id=self.config.get("_profile_id", "default"),
+                                profile_name=self.config.get("_profile_name", ""),
+                                keyword=self.active_keyword,
+                            )
+                            excel_saved = True
+                        except Exception as export_exc:
+                            excel_errors += 1
+                            self.emit(
+                                "detail_progress",
+                                f"{index}/{total}: جزئیات JSONL ذخیره شد؛ خروجی Excel ناموفق بود: {export_exc}",
+                            )
+                    if excel_saved:
+                        self.emit("detail_progress", f"{index}/{total}: جزئیات و فایل Excel ذخیره شد.")
+                    elif not excel_path:
+                        self.emit("detail_progress", f"{index}/{total}: جزئیات JSONL ذخیره شد.")
                 except PlaywrightTimeoutError:
                     errors += 1
                     self.emit("detail_progress", f"{index}/{total}: مهلت بارگذاری تمام شد؛ این آگهی رد شد.")
                 except Exception as exc:
                     errors += 1
                     self.emit("detail_progress", f"{index}/{total}: استخراج این آگهی ناموفق بود: {exc}")
-            self.emit("details_complete", {"records": records, "errors": errors, "path": str(output_path)})
+            self.emit("details_complete", {
+                "records": records,
+                "errors": errors,
+                "excel_errors": excel_errors,
+                "path": str(output_path),
+                "excel_path": self.config.get("_excel_export_file", ""),
+            })
         except Exception as exc:
             self.emit("error", f"خطا در ذخیره جزئیات آگهی‌ها: {exc}")
 

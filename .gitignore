@@ -13,3 +13,8 @@ profiles.json.tmp
 extracted_ad_ids.txt
 extracted_ad_ids.txt.tmp
 diagnostics/
+
+# Extracted seller contact data and Excel workbooks (local/private runtime output)
+extracted_ad_details.jsonl
+extracted_ad_details.jsonl.tmp
+exports/

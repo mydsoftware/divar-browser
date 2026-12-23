@@ -1,0 +1,156 @@
+import unittest
+
+from extraction.search import normalize_keyword_request
+
+
+class FakeSearchLocator:
+    def __init__(self, page, count=1):
+        self.page = page
+        self.value = ""
+        self.visible_count = count
+
+    def count(self):
+        return self.visible_count
+
+    def nth(self, _index):
+        return self
+
+    def is_visible(self):
+        return True
+
+    def is_enabled(self):
+        return True
+
+    def fill(self, value, timeout=None):
+        self.value = value
+
+    def press(self, key, timeout=None):
+        if key == "Enter":
+            self.page.enter_pressed = True
+            self.page.url = "https://divar.ir/s/dezful?q=keyword"
+
+
+class FakeSearchPage:
+    def __init__(self, search_count=1):
+        self.url = "https://divar.ir/s/dezful/buy-residential"
+        self.locator_instance = FakeSearchLocator(self, search_count)
+        self.enter_pressed = False
+        self.visited_urls = []
+        self.evaluate_calls = 0
+
+    def goto(self, url, **_kwargs):
+        self.url = url
+        self.visited_urls.append(url)
+
+    def locator(self, _selector):
+        if "input[name" in _selector:
+            return self.locator_instance
+        return FakeSearchLocator(self, 0)
+
+    def evaluate(self, script, arg=None):
+        self.evaluate_calls += 1
+        return {"links": []}
+
+    def wait_for_function(self, _script, timeout=None, arg=None):
+        return True
+
+    def wait_for_timeout(self, _timeout):
+        return None
+
+    def wait_for_load_state(self, _state, timeout=None):
+        return True
+
+
+class KeywordSearchWorkerTests(unittest.TestCase):
+    def test_worker_does_not_guess_a_search_url_when_search_box_is_ambiguous(self):
+        import queue
+        from browser.worker import BrowserWorker
+
+        worker = BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {
+            "group_url": "https://divar.ir/s/dezful/buy-residential"
+        })
+        worker.page = FakeSearchPage(search_count=2)
+        worker.search_by_keyword({"keyword": "خانه", "target_count": 3})
+        self.assertEqual(worker.ads, [])
+        self.assertEqual(worker.page.url, "https://divar.ir/s/dezful/buy-residential")
+        initial_event = worker.events.get_nowait()
+        self.assertEqual(initial_event.kind, "status")
+        event = worker.events.get_nowait()
+        self.assertEqual(event.kind, "error")
+        self.assertIn("input[name='search']", event.value)
+
+    def test_worker_uses_visible_search_ui_and_then_extracts(self):
+        import queue
+        from browser.worker import BrowserWorker
+
+        class Worker(BrowserWorker):
+            def collect(self, requested_limit=None):
+                self.collected_limit = requested_limit
+                self.ads = ["https://divar.ir/v/sample"]
+            def extract_details(self):
+                self.details_called = True
+
+        worker = Worker(queue.Queue(), queue.Queue(), queue.Queue(), {
+            "group_url": "https://divar.ir/s/dezful/buy-residential"
+        })
+        worker.page = FakeSearchPage()
+        worker.search_by_keyword({
+            "keyword": "آپارتمان دزفول", "target_count": 7, "message": "سلام"
+        })
+        self.assertEqual(worker.page.visited_urls, [])
+        self.assertEqual(worker.page.url, "https://divar.ir/s/dezful?q=keyword")
+        self.assertEqual(worker.page.locator_instance.value, "آپارتمان دزفول")
+        self.assertTrue(worker.page.enter_pressed)
+        self.assertEqual(worker.collected_limit, 7)
+        self.assertTrue(worker.details_called)
+
+    def test_city_url_is_derived_from_configured_group_url(self):
+        import queue
+        from browser.worker import BrowserWorker
+
+        worker = BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {
+            "group_url": "https://divar.ir/s/ahvaz/rent-residential"
+        })
+        self.assertEqual(worker._configured_city_search_url(), "https://divar.ir/s/ahvaz")
+
+    def test_rejects_group_url_without_a_divar_city_path(self):
+        import queue
+        from browser.worker import BrowserWorker
+
+        worker = BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {
+            "group_url": "https://divar.ir/v/some-ad"
+        })
+        with self.assertRaisesRegex(RuntimeError, "شهر از تنظیمات فعلی قابل تشخیص نیست"):
+            worker._configured_city_search_url()
+
+class KeywordSearchValidationTests(unittest.TestCase):
+    def test_normalizes_keyword_and_count(self):
+        self.assertEqual(
+            normalize_keyword_request({
+                "keyword": "  آپارتمان دزفول  ",
+                "target_count": "25",
+                "message": " سلام ",
+            }),
+            {"keyword": "آپارتمان دزفول", "target_count": 25, "message": "سلام"},
+        )
+
+    def test_rejects_empty_keyword(self):
+        with self.assertRaisesRegex(ValueError, "کلمه کلیدی"):
+            normalize_keyword_request({"keyword": "  ", "target_count": 5})
+
+    def test_rejects_invalid_count(self):
+        for value in ("0", "-1", "abc", ""):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalize_keyword_request({"keyword": "خانه", "target_count": value})
+
+    def test_rejects_oversized_input(self):
+        with self.assertRaises(ValueError):
+            normalize_keyword_request({"keyword": "x" * 161, "target_count": 1})
+        with self.assertRaises(ValueError):
+            normalize_keyword_request({
+                "keyword": "خانه", "target_count": 1, "message": "x" * 2001
+            })
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,8 +1,10 @@
 """Tkinter presentation layer for Divar Browser."""
 from __future__ import annotations
 
+import json
 import queue
 import tkinter as tk
+from datetime import datetime, timezone
 from pathlib import Path
 from tkinter import messagebox, simpledialog, ttk
 
@@ -14,6 +16,7 @@ from filters import FilterRepository, normalize_filter_spec
 from filters.ui import FilterManagerDialog
 from messaging.consent import create_authorized_from_extracted
 from profiles import ProfileStore
+from extraction.excel_export import export_records
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -52,6 +55,9 @@ class App(tk.Tk):
         self._active_run_db_path = None
         self._collection_pending = False
         self._details_pending = False
+        self._keyword_auto_send_pending = False
+        self._keyword_authorized = False
+        self._active_keyword = ""
         self.build()
         self.protocol("WM_DELETE_WINDOW", self.close)
         self.after(150, self.poll)
@@ -61,8 +67,23 @@ class App(tk.Tk):
         outer = ttk.Frame(self)
         outer.pack(fill="both", expand=True)
 
-        profile_bar = ttk.Frame(outer, padding=(10, 8, 10, 0))
+        self.home_frame = ttk.Frame(outer, padding=28)
+        self.home_frame.pack(fill="both", expand=True)
+        ttk.Label(self.home_frame, text="Divar Browser", font=("", 18, "bold")).pack(pady=(40, 12))
+        ttk.Label(self.home_frame, text="مسیر کاری موردنظر را انتخاب کنید.", justify="center").pack(pady=(0, 24))
+        ttk.Button(
+            self.home_frame, text="استخراج بر اساس کلمه کلیدی",
+            command=self.open_keyword_dialog,
+        ).pack(fill="x", ipady=12, pady=8)
+        ttk.Button(
+            self.home_frame, text="استخراج آگهی‌ها (فرم فعلی)",
+            command=self.open_legacy_workspace,
+        ).pack(fill="x", ipady=12, pady=8)
+
+        self.workspace = ttk.Frame(outer)
+        profile_bar = ttk.Frame(self.workspace, padding=(10, 8, 10, 0))
         profile_bar.pack(fill="x")
+        ttk.Button(profile_bar, text="صفحه اصلی", command=self.show_home).pack(side="left", padx=2)
         ttk.Label(profile_bar, text="پروفایل فعال").pack(side="right", padx=(0, 6))
         self.profile_combo = ttk.Combobox(
             profile_bar, textvariable=self.profile_var, state="readonly", width=18
@@ -73,7 +94,7 @@ class App(tk.Tk):
         ttk.Button(profile_bar, text="تغییر نام", command=self.rename_profile).pack(side="right", padx=2)
         ttk.Button(profile_bar, text="حذف", command=self.delete_profile).pack(side="right", padx=2)
 
-        root = ttk.Frame(outer, padding=10)
+        root = ttk.Frame(self.workspace, padding=10)
         root.pack(fill="both", expand=True)
         self.refresh_profile_choices()
 
@@ -236,6 +257,321 @@ class App(tk.Tk):
         # Reflow once Tk has measured the actual client area.
         self.after_idle(arrange_actions)
         self.after_idle(arrange_send_actions)
+        self.workspace.pack(fill="both", expand=True)
+        self.workspace.pack_forget()
+
+    def show_home(self):
+        if self.thread and self.thread.is_alive():
+            messagebox.showwarning("عملیات فعال است", "ابتدا عملیات جاری را متوقف یا تمام کنید.", parent=self)
+            return
+        self.workspace.pack_forget()
+        self.home_frame.pack(fill="both", expand=True)
+
+    def open_legacy_workspace(self):
+        self.home_frame.pack_forget()
+        self.workspace.pack(fill="both", expand=True)
+
+    def open_keyword_dialog(self):
+        """Show a compact, responsive dialog for keyword and requested ad count."""
+        from extraction.search import normalize_keyword_request
+
+        dialog = tk.Toplevel(self)
+        dialog.title("جستجو و استخراج با کلمه کلیدی")
+        dialog.transient(self)
+        dialog.resizable(True, False)
+        dialog.minsize(320, 220)
+
+        frame = ttk.Frame(dialog, padding=16)
+        frame.pack(fill="both", expand=True)
+        frame.columnconfigure(0, weight=1)
+
+        ttk.Label(
+            frame, text="کلمه کلیدی موردنظر را وارد کنید:",
+            justify="right", anchor="e",
+        ).grid(row=0, column=0, sticky="ew", pady=(0, 7))
+
+        keyword_var = tk.StringVar()
+        keyword_entry = ttk.Entry(frame, textvariable=keyword_var, justify="right")
+        keyword_entry.grid(row=1, column=0, sticky="ew", pady=(0, 10))
+
+        ttk.Label(
+            frame, text="چند آگهی استخراج شود؟",
+            justify="right", anchor="e",
+        ).grid(row=2, column=0, sticky="ew", pady=(0, 5))
+        count_var = tk.StringVar(value="30")
+        count_entry = ttk.Entry(frame, textvariable=count_var, justify="center")
+        count_entry.grid(row=3, column=0, sticky="ew", pady=(0, 12))
+
+        def begin():
+            try:
+                request = normalize_keyword_request({
+                    "keyword": keyword_var.get(),
+                    "target_count": count_var.get(),
+                    "message": self.config_data.get("message", "سلام"),
+                })
+            except ValueError as exc:
+                messagebox.showerror("ورودی نامعتبر", str(exc), parent=dialog)
+                keyword_entry.focus_set()
+                return
+
+            if self._collection_pending or self._details_pending or (
+                self.thread and self.thread.is_alive()
+                and getattr(self.worker, "collecting", False)
+            ):
+                messagebox.showwarning(
+                    "عملیات فعال است",
+                    "ابتدا عملیات جاری را تمام یا متوقف کنید.",
+                    parent=dialog,
+                )
+                return
+
+            self._save_profile_config()
+            if not self.thread or not self.thread.is_alive():
+                self.start()
+            if not self.thread or not self.thread.is_alive():
+                messagebox.showerror(
+                    "Chrome", "مرورگر راه‌اندازی نشد؛ گزارش وضعیت را بررسی کنید.",
+                    parent=dialog,
+                )
+                return
+
+            self.config_data["max_ads_per_run"] = request["target_count"]
+            self._save_profile_config()
+            self._active_keyword = request["keyword"]
+            self._keyword_started_at = datetime.now(timezone.utc).isoformat()
+            self._keyword_auto_send_pending = True
+            self._keyword_authorized = False
+            self._collection_pending = True
+            self.controller.command("keyword_search", request)
+            self.open_legacy_workspace()
+            dialog.destroy()
+
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=4, column=0, sticky="ew")
+        buttons.columnconfigure(0, weight=1)
+        ttk.Button(
+            buttons, text="شروع جستجو و استخراج", command=begin,
+        ).grid(row=0, column=1, sticky="e")
+        ttk.Button(
+            buttons, text="انصراف", command=dialog.destroy,
+        ).grid(row=0, column=0, sticky="w")
+
+        keyword_entry.bind("<Return>", lambda _event: begin())
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        keyword_entry.focus_set()
+        dialog.grab_set()
+        dialog.update_idletasks()
+        width = max(320, min(520, self.winfo_width() - 40))
+        height = 225
+        x = self.winfo_rootx() + max(0, (self.winfo_width() - width) // 2)
+        y = self.winfo_rooty() + max(0, (self.winfo_height() - height) // 2)
+        dialog.geometry(f"{width}x{height}+{x}+{y}")
+
+    def _load_keyword_result_records(self):
+        """Load the latest detail snapshot for ads collected by the active keyword run."""
+        path = self.config_data.get("_extracted_details_file")
+        wanted_ids = {
+            str(url).rstrip("/").split("/")[-1].split("?")[0]
+            for url in self.ads
+        }
+        latest = {}
+        if not path or not Path(path).exists():
+            return []
+        try:
+            with Path(path).open("r", encoding="utf-8") as stream:
+                for line in stream:
+                    if not line.strip():
+                        continue
+                    try:
+                        record = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    ad_id = str(record.get("ad_id") or "")
+                    extracted_at = str(record.get("extracted_at") or "")
+                    started_at = getattr(self, "_keyword_started_at", "")
+                    if ad_id in wanted_ids and extracted_at >= started_at:
+                        latest[ad_id] = record
+        except (OSError, UnicodeError) as exc:
+            messagebox.showerror("خواندن جزئیات", f"فایل جزئیات خوانده نشد: {exc}", parent=self)
+            return []
+        return list(latest.values())
+
+    def _save_keyword_result_message(self, message_widget):
+        message = message_widget.get("1.0", "end-1c").strip()
+        if not message:
+            messagebox.showwarning("متن پیام", "متن پیام را وارد کنید.", parent=self)
+            return False
+        if len(message) > 2000:
+            messagebox.showwarning("متن پیام", "طول پیام نباید بیشتر از ۲۰۰۰ نویسه باشد.", parent=self)
+            return False
+        self.message.set(message)
+        self.config_data["message"] = message
+        self._save_profile_config()
+        if self.worker is not None:
+            self.worker.config["message"] = message
+        return True
+
+    def open_keyword_results(self):
+        """Show all available details for the current keyword before any chat action."""
+        records = self._load_keyword_result_records()
+        dialog = tk.Toplevel(self)
+        dialog.title(f"نتایج جستجوی کلمه کلیدی: {self._active_keyword}")
+        dialog.transient(self)
+        dialog.geometry("1100x720")
+        dialog.minsize(620, 460)
+        dialog.rowconfigure(1, weight=1)
+        dialog.columnconfigure(0, weight=1)
+
+        heading = ttk.Frame(dialog, padding=(12, 10))
+        heading.grid(row=0, column=0, sticky="ew")
+        ttk.Label(
+            heading,
+            text=f"کلمه کلیدی: {self._active_keyword}    |    آگهی‌های پیدا‌شده: {len(self.ads)}    |    جزئیات ذخیره‌شده: {len(records)}",
+            justify="right",
+        ).pack(fill="x")
+
+        content = ttk.Frame(dialog, padding=(12, 0, 12, 8))
+        content.grid(row=1, column=0, sticky="nsew")
+        content.rowconfigure(0, weight=1)
+        content.rowconfigure(2, weight=1)
+        content.columnconfigure(0, weight=1)
+
+        columns = ("title", "price", "location", "phone")
+        table = ttk.Treeview(content, columns=columns, show="headings", height=9)
+        headings = {
+            "title": ("عنوان آگهی", 320),
+            "price": ("قیمت", 140),
+            "location": ("موقعیت", 180),
+            "phone": ("شماره تماس", 130),
+        }
+        for key, (label, width) in headings.items():
+            table.heading(key, text=label)
+            table.column(key, width=width, minwidth=80, anchor="e")
+        table.grid(row=0, column=0, sticky="nsew")
+        table_scroll = ttk.Scrollbar(content, orient="vertical", command=table.yview)
+        table_scroll.grid(row=0, column=1, sticky="ns")
+        table.configure(yscrollcommand=table_scroll.set)
+
+        for index, record in enumerate(records):
+            table.insert(
+                "", "end", iid=str(index),
+                values=(
+                    record.get("title", ""),
+                    record.get("price", ""),
+                    record.get("location", ""),
+                    record.get("phone", ""),
+                ),
+            )
+
+        ttk.Label(content, text="تمام جزئیات رکورد انتخاب‌شده (از جمله توضیحات، ویژگی‌ها، تصاویر و هشدارهای استخراج):").grid(
+            row=1, column=0, sticky="e", pady=(8, 4)
+        )
+        details = tk.Text(content, height=10, wrap="word")
+        details.grid(row=2, column=0, sticky="nsew")
+        details_scroll = ttk.Scrollbar(content, orient="vertical", command=details.yview)
+        details_scroll.grid(row=2, column=1, sticky="ns")
+        details.configure(yscrollcommand=details_scroll.set, state="disabled")
+
+        def show_record(_event=None):
+            selected = table.selection()
+            if not selected:
+                return
+            record = records[int(selected[0])]
+            details.configure(state="normal")
+            details.delete("1.0", "end")
+            details.insert("1.0", json.dumps(record, ensure_ascii=False, indent=2))
+            details.configure(state="disabled")
+
+        table.bind("<<TreeviewSelect>>", show_record)
+        if records:
+            table.selection_set("0")
+            show_record()
+
+        message_frame = ttk.LabelFrame(dialog, text="پیام آماده برای ارسال در چت", padding=10)
+        message_frame.grid(row=2, column=0, sticky="ew", padx=12, pady=(0, 8))
+        message_frame.columnconfigure(0, weight=1)
+        message_widget = tk.Text(message_frame, height=4, wrap="word")
+        message_widget.grid(row=0, column=0, sticky="ew")
+        message_widget.insert("1.0", self.config_data.get("message", "سلام"))
+
+        actions = ttk.Frame(dialog, padding=(12, 0, 12, 12))
+        actions.grid(row=3, column=0, sticky="ew")
+        ttk.Label(
+            actions,
+            text=(
+                "ارسال فقط پس از تأیید رضایت و انتخاب صریح شما انجام می‌شود. "
+                "اطلاعات ذخیره‌شده حتی در صورت بروز HTTP 429 باقی می‌ماند."
+            ),
+            wraplength=680, justify="right",
+        ).pack(side="right", fill="x", expand=True)
+
+        def send_selected_result():
+            selected = table.selection()
+            if not selected:
+                messagebox.showwarning("انتخاب آگهی", "ابتدا یک آگهی را انتخاب کنید.", parent=dialog)
+                return
+            if not self._keyword_authorized:
+                messagebox.showwarning("رضایت ثبت نشده", "برای این فهرست تأیید رضایت ثبت نشده است؛ ارسال غیرفعال است.", parent=dialog)
+                return
+            if not self._save_keyword_result_message(message_widget):
+                return
+            record = records[int(selected[0])]
+            self.controller.command("process_urls", [record["url"]])
+            self.status.set("پردازش چت آگهی انتخاب‌شده در صف قرار گرفت.")
+
+        def send_all_results():
+            if not records:
+                messagebox.showwarning("فهرست خالی", "هیچ جزئیات ذخیره‌شده‌ای برای ارسال وجود ندارد.", parent=dialog)
+                return
+            if not self._keyword_authorized:
+                messagebox.showwarning("رضایت ثبت نشده", "برای این فهرست تأیید رضایت ثبت نشده است؛ ارسال غیرفعال است.", parent=dialog)
+                return
+            if not messagebox.askyesno(
+                "تأیید ارسال گروهی",
+                f"پیام برای حداکثر {len(records)} آگهی دارای جزئیات ارسال شود؟",
+                parent=dialog,
+            ):
+                return
+            if not self._save_keyword_result_message(message_widget):
+                return
+            selected_urls = [record["url"] for record in records]
+            self.controller.command("process_urls", selected_urls)
+            self.status.set(
+                f"پردازش چت {len(selected_urls)} آگهیِ دارای جزئیات در صف قرار گرفت."
+            )
+
+        def export_keyword_results():
+            if not records:
+                messagebox.showwarning("خروجی Excel", "هیچ جزئیات ذخیره‌شده‌ای برای خروجی وجود ندارد.", parent=dialog)
+                return
+            output_path = self.config_data.get("_excel_export_file")
+            if not output_path:
+                messagebox.showerror("خروجی Excel", "مسیر خروجی پروفایل فعال مشخص نیست.", parent=dialog)
+                return
+            try:
+                result = export_records(
+                    records,
+                    output_path,
+                    profile_id=self.config_data.get("_profile_id", self.active_profile_id),
+                    profile_name=self.config_data.get("_profile_name", ""),
+                    keyword=self._active_keyword,
+                )
+            except Exception as exc:
+                messagebox.showerror("خطای خروجی Excel", str(exc), parent=dialog)
+                return
+            messagebox.showinfo(
+                "خروجی Excel ذخیره شد",
+                f"فایل پروفایل «{self.config_data.get('_profile_name', '')}» به‌روزرسانی شد.\n"
+                f"رکورد جدید: {result['added']}\n"
+                f"رکورد به‌روزشده: {result['updated']}\n"
+                f"مجموع آگهی‌ها: {result['total']}\n\n{result['path']}",
+                parent=dialog,
+            )
+
+        ttk.Button(actions, text="ذخیره در Excel", command=export_keyword_results).pack(side="left", padx=4)
+        ttk.Button(actions, text="ارسال در چت آگهی انتخاب‌شده", command=send_selected_result).pack(side="left", padx=4)
+        ttk.Button(actions, text="ارسال گروهی", command=send_all_results).pack(side="left", padx=4)
+        ttk.Button(actions, text="بستن", command=dialog.destroy).pack(side="left", padx=4)
 
     def _profile_label(self, profile):
         return f"{profile['name']}  [{profile['id']}]"
@@ -692,13 +1028,25 @@ class App(tk.Tk):
                         f"استخراج جزئیات تمام شد؛ {value.get('records', 0)} موفق، "
                         f"{value.get('errors', 0)} ناموفق. فایل: {value.get('path', '')}"
                     )
-                    messagebox.showinfo("استخراج جزئیات", self.status.get(), parent=self)
+                    if self._keyword_auto_send_pending:
+                        self._keyword_auto_send_pending = False
+                        self.status.set(
+                            "استخراج جزئیات تمام شد؛ صفحه بررسی اطلاعات و آماده‌سازی پیام باز می‌شود. "
+                            "ارسال فقط با انتخاب شما انجام خواهد شد."
+                        )
+                        self.open_keyword_results()
+                    else:
+                        messagebox.showinfo("استخراج جزئیات", self.status.get(), parent=self)
                 elif kind == "details_stopped":
                     self._details_pending = False
+                    was_keyword_run = self._keyword_auto_send_pending
+                    self._keyword_auto_send_pending = False
                     reason = "محدودیت HTTP 429" if value.get("reason") == "http_429" else "درخواست کاربر"
                     self.status.set(
                         f"استخراج جزئیات متوقف شد؛ {value.get('records', 0)} رکورد ذخیره شد. علت: {reason}"
                     )
+                    if was_keyword_run and value.get("records", 0) > 0:
+                        self.open_keyword_results()
                 elif kind == "diagnostic":
                     self.status.set(f"گزارش ساختار صفحه ذخیره شد: {value}")
                     messagebox.showinfo("گزارش آماده شد", f"گزارش ساختار صفحه ذخیره شد:\n{value}")
@@ -706,6 +1054,8 @@ class App(tk.Tk):
                     self._collection_pending = False
                     self._finish_active_run("completed", value)
                     if value < 1:
+                        self._keyword_auto_send_pending = False
+                        self._keyword_authorized = False
                         self.status.set("هیچ آگهی‌ای استخراج نشد؛ فایل رضایت ساخته نشد.")
                     else:
                         approved = messagebox.askyesno(
@@ -724,7 +1074,10 @@ class App(tk.Tk):
                                 f"فهرست رضایت با {value} شناسه ساخته شد؛ "
                                 "محتوای آن با فایل استخراج یکسان است."
                             )
+                            if self._keyword_auto_send_pending:
+                                self._keyword_authorized = True
                         elif approved:
+                            self._keyword_authorized = False
                             self.status.set("ساخت فایل رضایت ناموفق بود؛ ارسال غیرفعال می‌ماند.")
                             messagebox.showerror(
                                 "خطا در ساخت فایل رضایت",
@@ -732,9 +1085,12 @@ class App(tk.Tk):
                                 parent=self,
                             )
                         else:
-                            self.status.set("تأیید نشد؛ فایل رضایت ساخته نشد و ارسال مجاز نیست.")
+                            self._keyword_authorized = False
+                            self.status.set("تأیید نشد؛ فایل رضایت ساخته نشد و ارسال مجاز نیست. صفحه بررسی نتایج پس از استخراج باز می‌شود.")
                 elif kind == "collection_stopped":
                     self._collection_pending = False
+                    self._keyword_auto_send_pending = False
+                    self._keyword_authorized = False
                     status = "rate_limited" if value == "http_429" else "stopped"
                     self._finish_active_run(status, len(self.ads), value)
                 elif kind == "finished":
@@ -742,6 +1098,8 @@ class App(tk.Tk):
                 elif kind == "error":
                     self._collection_pending = False
                     self._details_pending = False
+                    self._keyword_auto_send_pending = False
+                    self._keyword_authorized = False
                     self._finish_active_run("failed", len(self.ads), value)
                     self.status.set(value)
                     messagebox.showerror("خطا", value)

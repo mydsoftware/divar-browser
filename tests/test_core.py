@@ -74,8 +74,8 @@ class CollectionLimitTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     main.parse_collection_limit(value)
 
-    def test_default_collection_limit_is_ten(self):
-        self.assertEqual(main.DEFAULT_CONFIG["max_ads_per_run"], 10)
+    def test_default_collection_limit_is_thirty(self):
+        self.assertEqual(main.DEFAULT_CONFIG["max_ads_per_run"], 30)
 
     def test_read_config_preserves_custom_collection_limit(self):
         import json
@@ -95,7 +95,7 @@ class CollectionLimitTests(unittest.TestCase):
             config_path = Path(temp_dir) / "missing.json"
             with patch.object(main, "CONFIG", config_path):
                 config = main.read_config()
-        self.assertEqual(config["max_ads_per_run"], 10)
+        self.assertEqual(config["max_ads_per_run"], 30)
 
 
 class ConsentCreationWorkflowTests(unittest.TestCase):

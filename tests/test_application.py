@@ -60,5 +60,90 @@ class ApplicationControllerTests(unittest.TestCase):
         self.assertFalse(manager.is_running)
 
 
+class KeywordSearchDialogContractTests(unittest.TestCase):
+    def test_keyword_dialog_asks_for_keyword_and_target_count(self):
+        import ast
+        from pathlib import Path
+
+        source = Path("ui/app.py").read_text(encoding="utf-8")
+        module = ast.parse(source)
+        method = next(
+            node for node in ast.walk(module)
+            if isinstance(node, ast.FunctionDef) and node.name == "open_keyword_dialog"
+        )
+        method_source = ast.get_source_segment(source, method)
+        self.assertIn('"keyword": keyword_var.get()', method_source)
+        self.assertIn('"target_count": count_var.get()', method_source)
+        self.assertIn('count_var = tk.StringVar(', method_source)
+        self.assertIn('count_var = tk.StringVar(value="30")', method_source)
+        self.assertIn('"message": self.config_data.get("message", "سلام")', method_source)
+        self.assertIn('count_entry = ttk.Entry(', method_source)
+        self.assertIn('self.controller.command("keyword_search", request)', method_source)
+
+    def test_keyword_results_show_details_and_editable_chat_message(self):
+        from pathlib import Path
+
+        source = Path("ui/app.py").read_text(encoding="utf-8")
+        self.assertIn("def _load_keyword_result_records(self):", source)
+        self.assertIn("def open_keyword_results(self):", source)
+        self.assertIn('record.get("phone", "")', source)
+        self.assertIn('extracted_at >= started_at', source)
+        self.assertIn('json.dumps(record, ensure_ascii=False, indent=2)', source)
+        self.assertIn('text="پیام آماده برای ارسال در چت"', source)
+        self.assertIn('self.controller.command("process_urls", [record["url"]])', source)
+        self.assertIn('self.controller.command("process_urls", selected_urls)', source)
+
+    def test_keyword_results_offer_profile_scoped_excel_export(self):
+        from pathlib import Path
+
+        source = Path("ui/app.py").read_text(encoding="utf-8")
+        self.assertIn("from extraction.excel_export import export_records", source)
+        self.assertIn('text="ذخیره در Excel"', source)
+        self.assertIn('self.config_data.get("_excel_export_file")', source)
+        self.assertIn('profile_id=self.config_data.get("_profile_id", self.active_profile_id)', source)
+        self.assertIn('profile_name=self.config_data.get("_profile_name", "")', source)
+
+    def test_worker_auto_exports_each_detail_to_the_active_profile_workbook(self):
+        from pathlib import Path
+
+        source = Path("browser/worker.py").read_text(encoding="utf-8")
+        self.assertIn("from extraction.excel_export import export_records", source)
+        self.assertIn('excel_path = self.config.get("_excel_export_file")', source)
+        self.assertIn("export_records(\n                                [record]", source)
+        self.assertIn('profile_id=self.config.get("_profile_id", "default")', source)
+        self.assertIn("keyword=self.active_keyword", source)
+
+    def test_worker_accepts_explicit_reviewed_keyword_urls_for_chat_processing(self):
+        from pathlib import Path
+
+        source = Path("browser/worker.py").read_text(encoding="utf-8")
+        self.assertIn('elif cmd[0] == "process_urls":', source)
+        self.assertIn("self.process_urls(cmd[1])", source)
+
+
+class KeywordSearchSubmitContractTests(unittest.TestCase):
+    def test_default_collection_count_is_thirty(self):
+        from core.settings import DEFAULT_CONFIG
+
+        self.assertEqual(DEFAULT_CONFIG["max_ads_per_run"], 30)
+
+
+    def test_keyword_search_submits_with_enter_without_autocomplete_click(self):
+        import ast
+        from pathlib import Path
+
+        source = Path("browser/worker.py").read_text(encoding="utf-8")
+        module = ast.parse(source)
+        method = next(
+            node for node in ast.walk(module)
+            if isinstance(node, ast.FunctionDef) and node.name == "search_by_keyword"
+        )
+        method_source = ast.get_source_segment(source, method)
+        self.assertIn('visible[0].fill(spec["keyword"], timeout=10000)', method_source)
+        self.assertIn('visible[0].press("Enter", timeout=10000)', method_source)
+        self.assertNotIn("_click_first_search_suggestion", source)
+        self.assertNotIn("اولین پیشنهاد", method_source)
+
+
 if __name__ == "__main__":
     unittest.main()
