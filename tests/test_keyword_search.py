@@ -9,9 +9,9 @@ class FakeSearchLocator:
         self.value = ""
         self.visible_count = count
         self.entries = entries or [{
-            "index": 0, "visible": True, "disabled": False,
+            "index": index, "visible": True, "disabled": False,
             "label": "جستجو در همهٔ آگهی‌ها", "tag": "input"
-        }]
+        } for index in range(count)]
 
     def count(self):
         return self.visible_count
@@ -85,7 +85,7 @@ class KeywordSearchWorkerTests(unittest.TestCase):
         self.assertEqual(initial_event.kind, "status")
         event = worker.events.get_nowait()
         self.assertEqual(event.kind, "error")
-        self.assertIn("کادر جستجوی یکتای قابل مشاهده", event.value)
+        self.assertIn("چند کادر جستجوی هم‌اولویت", event.value)
 
     def test_worker_uses_visible_search_ui_and_then_extracts(self):
         import queue
@@ -111,6 +111,25 @@ class KeywordSearchWorkerTests(unittest.TestCase):
         self.assertTrue(worker.page.first_suggestion_clicked)
         self.assertEqual(worker.collected_limit, 7)
         self.assertTrue(worker.details_called)
+
+    def test_city_url_is_derived_from_configured_group_url(self):
+        import queue
+        from browser.worker import BrowserWorker
+
+        worker = BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {
+            "group_url": "https://divar.ir/s/ahvaz/rent-residential"
+        })
+        self.assertEqual(worker._configured_city_search_url(), "https://divar.ir/s/ahvaz")
+
+    def test_rejects_group_url_without_a_divar_city_path(self):
+        import queue
+        from browser.worker import BrowserWorker
+
+        worker = BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {
+            "group_url": "https://divar.ir/v/some-ad"
+        })
+        with self.assertRaisesRegex(RuntimeError, "شهر از تنظیمات فعلی قابل تشخیص نیست"):
+            worker._configured_city_search_url()
 
 class KeywordSearchValidationTests(unittest.TestCase):
     def test_normalizes_keyword_and_count(self):
@@ -143,22 +162,3 @@ class KeywordSearchValidationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-    def test_city_url_is_derived_from_configured_group_url(self):
-        import queue
-        from browser.worker import BrowserWorker
-
-        worker = BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {
-            "group_url": "https://divar.ir/s/ahvaz/rent-residential"
-        })
-        self.assertEqual(worker._configured_city_search_url(), "https://divar.ir/s/ahvaz")
-
-    def test_rejects_group_url_without_a_divar_city_path(self):
-        import queue
-        from browser.worker import BrowserWorker
-
-        worker = BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {
-            "group_url": "https://divar.ir/v/some-ad"
-        })
-        with self.assertRaisesRegex(RuntimeError, "شهر از تنظیمات فعلی قابل تشخیص نیست"):
-            worker._configured_city_search_url()
