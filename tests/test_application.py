@@ -54,6 +54,25 @@ class ApplicationControllerTests(unittest.TestCase):
         self.assertEqual(event, ("status", "ready"))
         self.assertEqual(WorkerCommand("collect", 10), ("collect", 10))
 
+
+    def test_keyword_search_command_is_dispatched_by_worker_loop_contract(self):
+        import inspect
+        from browser.worker import BrowserWorker
+
+        source = inspect.getsource(BrowserWorker.run)
+        self.assertIn('cmd[0] == "keyword_search"', source)
+        self.assertIn("self.search_keyword(cmd[1])", source)
+
+    def test_keyword_search_method_uses_confirmed_divar_search_input_and_first_suggestion(self):
+        import inspect
+        from browser.worker import BrowserWorker
+
+        source = inspect.getsource(BrowserWorker.search_keyword)
+        self.assertIn('input[name="search"]', source)
+        self.assertIn('جستجو در همهٔ آگهی‌ها', source)
+        self.assertIn("first.click()", source)
+        self.assertIn("wait_for_function", source)
+
     def test_task_manager_stop_without_worker_is_safe(self):
         manager = TaskManager(None, None, None)
         self.assertFalse(manager.stop())
