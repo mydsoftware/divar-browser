@@ -54,6 +54,10 @@ class ProfileStoreTests(unittest.TestCase):
             for key in keys:
                 with self.subTest(path=key):
                     self.assertNotEqual(a[key], b[key])
+            self.assertNotEqual(a["_excel_export_file"], b["_excel_export_file"])
+            self.assertTrue(str(a["_excel_export_file"]).endswith("exports/extracted_ads.xlsx"))
+            self.assertTrue(str(b["_excel_export_file"]).endswith("exports/extracted_ads.xlsx"))
+            self.assertNotEqual(Path(a["_excel_export_file"]).parent, Path(b["_excel_export_file"]).parent)
 
     def test_profile_settings_are_saved_and_loaded_independently(self):
         with tempfile.TemporaryDirectory() as temp_dir:
