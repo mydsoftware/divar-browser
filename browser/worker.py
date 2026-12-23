@@ -284,8 +284,58 @@ class BrowserWorker:
         finally:
             self.collecting = False
 
+    def _click_first_search_suggestion(self):
+        """Click the first visible autocomplete option rendered by Divar's search UI."""
+        # Wait for the autocomplete popup to render after filling the search field.
+        self.page.wait_for_function(
+            """() => {
+                const visible = (el) => {
+                    const r = el.getBoundingClientRect();
+                    const s = getComputedStyle(el);
+                    return r.width > 0 && r.height > 0 &&
+                        s.display !== 'none' && s.visibility !== 'hidden';
+                };
+                const lists = Array.from(document.querySelectorAll('[role="listbox"]'))
+                    .filter(visible);
+                return lists.some((list) => Array.from(list.querySelectorAll(
+                    '[role="option"], a, button, [tabindex]:not([tabindex="-1"])'
+                )).some(visible));
+            }""",
+            timeout=12000,
+        )
+
+        selectors = (
+            '[role="listbox"] [role="option"], '
+            '[role="listbox"] a, '
+            '[role="listbox"] button, '
+            '[role="option"]'
+        )
+        candidates = self.page.locator(selectors)
+        visible = []
+        for index in range(candidates.count()):
+            item = candidates.nth(index)
+            try:
+                if item.is_visible() and item.is_enabled():
+                    visible.append(item)
+            except Exception:
+                continue
+        if not visible:
+            raise RuntimeError(
+                "پس از وارد کردن کلمه کلیدی، پیشنهاد قابل انتخابی در فهرست جستجو ظاهر نشد؛ "
+                "برای جلوگیری از انتخاب اشتباه، هیچ گزینه‌ای کلیک نشد."
+            )
+
+        # The requested behavior is explicit: choose the first visible suggestion.
+        visible[0].click(timeout=10000)
+        try:
+            self.page.wait_for_url(lambda url: "/s/" in url, timeout=25000)
+        except PlaywrightTimeoutError as exc:
+            raise RuntimeError(
+                "اولین پیشنهاد جستجو کلیک شد، اما صفحه نتایج جستجو بارگذاری نشد."
+            ) from exc
+
     def search_by_keyword(self, request):
-        """Search through Divar's visible UI, collect a bounded result set, then extract details."""
+        """Search through Divar autocomplete, select its first suggestion, then extract details."""
         from extraction.search import normalize_keyword_request
 
         try:
@@ -314,24 +364,18 @@ class BrowserWorker:
             if len(visible) != 1:
                 raise RuntimeError(
                     "کادر جستجوی یکتای قابل مشاهده در رابط دیوار پیدا نشد؛ "
-                    "هیچ URL جستجویی حدس زده نشد. ساختار صفحه را بررسی کنید."
+                    "ساختار صفحه را بررسی کنید."
                 )
 
             visible[0].fill(spec["keyword"], timeout=7000)
-            visible[0].press("Enter", timeout=7000)
-            try:
-                self.page.wait_for_url(lambda url: "/s/" in url, timeout=20000)
-            except PlaywrightTimeoutError as exc:
-                raise RuntimeError(
-                    "پس از ثبت عبارت، صفحه نتایج جستجو باز نشد؛ "
-                    "ممکن است نیاز به ورود یا تکمیل دستی رابط باشد."
-                ) from exc
+            self._click_first_search_suggestion()
             if self.rate_limited.is_set():
                 self.emit("collection_stopped", "http_429")
                 return
+
             self.config["message"] = spec["message"] or self.config.get("message", "سلام")
             self.config["max_ads_per_run"] = spec["target_count"]
-            self.emit("status", f"جستجو انجام شد؛ جمع‌آوری حداکثر {spec['target_count']} آگهی آغاز می‌شود.")
+            self.emit("status", f"اولین پیشنهاد انتخاب شد؛ جمع‌آوری حداکثر {spec['target_count']} آگهی آغاز می‌شود.")
             self.collect(spec["target_count"])
             if self.ads and not self.stop_event.is_set() and not self.rate_limited.is_set():
                 self.extract_details()
