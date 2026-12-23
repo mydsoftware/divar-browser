@@ -4,12 +4,13 @@ from extraction.search import normalize_keyword_request
 
 
 class FakeSearchLocator:
-    def __init__(self, page):
+    def __init__(self, page, count=1):
         self.page = page
         self.value = ""
+        self.visible_count = count
 
     def count(self):
-        return 1
+        return self.visible_count
 
     def nth(self, _index):
         return self
@@ -28,9 +29,9 @@ class FakeSearchLocator:
 
 
 class FakeSearchPage:
-    def __init__(self):
+    def __init__(self, search_count=1):
         self.url = "https://divar.ir/"
-        self.locator_instance = FakeSearchLocator(self)
+        self.locator_instance = FakeSearchLocator(self, search_count)
 
     def goto(self, url, **_kwargs):
         self.url = url
@@ -44,6 +45,19 @@ class FakeSearchPage:
 
 
 class KeywordSearchWorkerTests(unittest.TestCase):
+    def test_worker_does_not_guess_a_search_url_when_search_box_is_ambiguous(self):
+        import queue
+        from browser.worker import BrowserWorker
+
+        worker = BrowserWorker(queue.Queue(), queue.Queue(), queue.Queue(), {})
+        worker.page = FakeSearchPage(search_count=2)
+        worker.search_by_keyword({"keyword": "خانه", "target_count": 3})
+        self.assertEqual(worker.ads, [])
+        self.assertEqual(worker.page.url, "https://divar.ir")
+        event = worker.events.get_nowait()
+        self.assertEqual(event.kind, "error")
+        self.assertIn("کادر جستجوی یکتای قابل مشاهده", event.value)
+
     def test_worker_uses_visible_search_ui_and_then_extracts(self):
         import queue
         from browser.worker import BrowserWorker
