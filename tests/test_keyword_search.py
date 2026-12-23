@@ -24,7 +24,8 @@ class FakeSearchLocator:
     def fill(self, value, timeout=None):
         self.value = value
 
-    def press(self, key, timeout=None):
+    def click(self, timeout=None):
+        self.page.first_suggestion_clicked = True
         self.page.url = "https://divar.ir/s/keyword-results"
 
 
@@ -32,12 +33,24 @@ class FakeSearchPage:
     def __init__(self, search_count=1):
         self.url = "https://divar.ir/"
         self.locator_instance = FakeSearchLocator(self, search_count)
+        self.suggestion_locator = FakeSearchLocator(self, 1)
+        self.first_suggestion_clicked = False
 
     def goto(self, url, **_kwargs):
         self.url = url
 
     def locator(self, _selector):
-        return self.locator_instance
+        if "input[type" in _selector:
+            return self.locator_instance
+        return self.suggestion_locator
+
+    def get_by_role(self, role):
+        if role == "option":
+            return self.suggestion_locator
+        raise AssertionError(f"Unexpected role: {role}")
+
+    def wait_for_function(self, _script, timeout=None):
+        return True
 
     def wait_for_url(self, predicate, timeout=None):
         if not predicate(self.url):
@@ -78,6 +91,7 @@ class KeywordSearchWorkerTests(unittest.TestCase):
         })
         self.assertEqual(worker.page.url, "https://divar.ir/s/keyword-results")
         self.assertEqual(worker.page.locator_instance.value, "آپارتمان دزفول")
+        self.assertTrue(worker.page.first_suggestion_clicked)
         self.assertEqual(worker.collected_limit, 7)
         self.assertTrue(worker.details_called)
 
