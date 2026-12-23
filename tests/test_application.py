@@ -103,6 +103,16 @@ class KeywordSearchDialogContractTests(unittest.TestCase):
         self.assertIn('profile_id=self.config_data.get("_profile_id", self.active_profile_id)', source)
         self.assertIn('profile_name=self.config_data.get("_profile_name", "")', source)
 
+    def test_worker_auto_exports_each_detail_to_the_active_profile_workbook(self):
+        from pathlib import Path
+
+        source = Path("browser/worker.py").read_text(encoding="utf-8")
+        self.assertIn("from extraction.excel_export import export_records", source)
+        self.assertIn('excel_path = self.config.get("_excel_export_file")', source)
+        self.assertIn("export_records(\n                                [record]", source)
+        self.assertIn('profile_id=self.config.get("_profile_id", "default")', source)
+        self.assertIn("keyword=self.active_keyword", source)
+
     def test_worker_accepts_explicit_reviewed_keyword_urls_for_chat_processing(self):
         from pathlib import Path
 
