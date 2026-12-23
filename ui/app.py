@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import queue
 import tkinter as tk
+from datetime import datetime, timezone
 from pathlib import Path
 from tkinter import messagebox, simpledialog, ttk
 
@@ -338,6 +339,7 @@ class App(tk.Tk):
             self.config_data["max_ads_per_run"] = request["target_count"]
             self._save_profile_config()
             self._active_keyword = request["keyword"]
+            self._keyword_started_at = datetime.now(timezone.utc).isoformat()
             self._keyword_auto_send_pending = True
             self._keyword_authorized = False
             self._collection_pending = True
@@ -386,7 +388,9 @@ class App(tk.Tk):
                     except json.JSONDecodeError:
                         continue
                     ad_id = str(record.get("ad_id") or "")
-                    if ad_id in wanted_ids:
+                    extracted_at = str(record.get("extracted_at") or "")
+                    started_at = getattr(self, "_keyword_started_at", "")
+                    if ad_id in wanted_ids and extracted_at >= started_at:
                         latest[ad_id] = record
         except (OSError, UnicodeError) as exc:
             messagebox.showerror("خواندن جزئیات", f"فایل جزئیات خوانده نشد: {exc}", parent=self)
