@@ -4,29 +4,16 @@ from extraction.search import normalize_keyword_request
 
 
 class FakeSearchLocator:
-    def __init__(self, page, count=1, entries=None, is_suggestion=False):
+    def __init__(self, page, count=1):
         self.page = page
         self.value = ""
         self.visible_count = count
-        self.is_suggestion = is_suggestion
-        self.entries = entries or [{
-            "index": index, "visible": True, "disabled": False,
-            "label": "جستجو در همهٔ آگهی‌ها", "tag": "input"
-        } for index in range(count)]
 
     def count(self):
         return self.visible_count
 
-    def evaluate_all(self, _script):
-        return self.entries
-
     def nth(self, _index):
         return self
-
-    def bounding_box(self):
-        if self.is_suggestion:
-            return {"x": 110, "y": 145, "width": 300, "height": 36}
-        return {"x": 100, "y": 100, "width": 400, "height": 40}
 
     def is_visible(self):
         return True
@@ -37,42 +24,40 @@ class FakeSearchLocator:
     def fill(self, value, timeout=None):
         self.value = value
 
-    def click(self, timeout=None):
-        self.page.first_suggestion_clicked = True
-        self.page.url = "https://divar.ir/s/keyword-results"
-
 
 class FakeSearchPage:
     def __init__(self, search_count=1):
-        self.url = "https://divar.ir/"
+        self.url = "https://divar.ir/s/dezful/buy-residential"
         self.locator_instance = FakeSearchLocator(self, search_count)
-        self.suggestion_locator = FakeSearchLocator(self, 1, is_suggestion=True)
         self.first_suggestion_clicked = False
         self.visited_urls = []
+        self.evaluate_calls = 0
 
     def goto(self, url, **_kwargs):
         self.url = url
         self.visited_urls.append(url)
 
     def locator(self, _selector):
-        if "input" in _selector:
+        if "input[name" in _selector:
             return self.locator_instance
-        return self.suggestion_locator
+        return FakeSearchLocator(self, 0)
 
-    def get_by_role(self, role):
-        if role == "option":
-            return self.suggestion_locator
-        raise AssertionError(f"Unexpected role: {role}")
+    def evaluate(self, script, arg=None):
+        self.evaluate_calls += 1
+        if "const input = document.querySelector" in script:
+            self.first_suggestion_clicked = True
+            self.url = "https://divar.ir/s/dezful?q=keyword"
+            return {"ok": True, "text": "اولین پیشنهاد"}
+        return {"links": []}
 
     def wait_for_function(self, _script, timeout=None, arg=None):
         return True
 
+    def wait_for_timeout(self, _timeout):
+        return None
+
     def wait_for_load_state(self, _state, timeout=None):
         return True
-
-    def wait_for_url(self, predicate, timeout=None):
-        if not predicate(self.url):
-            raise AssertionError("Search results URL was not reached")
 
 
 class KeywordSearchWorkerTests(unittest.TestCase):
@@ -86,12 +71,12 @@ class KeywordSearchWorkerTests(unittest.TestCase):
         worker.page = FakeSearchPage(search_count=2)
         worker.search_by_keyword({"keyword": "خانه", "target_count": 3})
         self.assertEqual(worker.ads, [])
-        self.assertEqual(worker.page.url, "https://divar.ir/s/dezful")
+        self.assertEqual(worker.page.url, "https://divar.ir/s/dezful/buy-residential")
         initial_event = worker.events.get_nowait()
         self.assertEqual(initial_event.kind, "status")
         event = worker.events.get_nowait()
         self.assertEqual(event.kind, "error")
-        self.assertIn("چند کادر جستجوی هم‌اولویت", event.value)
+        self.assertIn("input[name='search']", event.value)
 
     def test_worker_uses_visible_search_ui_and_then_extracts(self):
         import queue
@@ -111,8 +96,8 @@ class KeywordSearchWorkerTests(unittest.TestCase):
         worker.search_by_keyword({
             "keyword": "آپارتمان دزفول", "target_count": 7, "message": "سلام"
         })
-        self.assertEqual(worker.page.visited_urls[0], "https://divar.ir/s/dezful")
-        self.assertEqual(worker.page.url, "https://divar.ir/s/keyword-results")
+        self.assertEqual(worker.page.visited_urls, [])
+        self.assertEqual(worker.page.url, "https://divar.ir/s/dezful?q=keyword")
         self.assertEqual(worker.page.locator_instance.value, "آپارتمان دزفول")
         self.assertTrue(worker.page.first_suggestion_clicked)
         self.assertEqual(worker.collected_limit, 7)
