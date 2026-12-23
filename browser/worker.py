@@ -360,30 +360,42 @@ class BrowserWorker:
             )
         return locator.nth(best[0])
 
-    def _click_first_search_suggestion(self):
-        """Click the first visible autocomplete suggestion rendered below the search field."""
+    def _click_first_search_suggestion(self, search_input):
+        """Click the first visible autocomplete item directly beneath the ad-search input."""
+        search_box = search_input.bounding_box()
+        if not search_box:
+            raise RuntimeError("موقعیت کادر جستجوی آگهی در صفحه قابل تشخیص نیست.")
+
         self.page.wait_for_function(
-            """() => {
-                const visible = (el) => {
-                    const r = el.getBoundingClientRect();
-                    const s = getComputedStyle(el);
-                    return r.width > 0 && r.height > 0 &&
-                        s.display !== 'none' && s.visibility !== 'hidden';
-                };
+            """({x, y, width, height}) => {
                 const selectors = [
-                    '[role="listbox"] [role="option"]',
+                    '[role="listbox"] [role="option]',
                     '[role="option"]',
                     '[data-testid*="suggest"] a, [data-testid*="suggest"] button',
                     '[class*="suggest"] a, [class*="suggest"] button',
                     '[class*="autocomplete"] a, [class*="autocomplete"] button'
                 ];
-                return selectors.some(selector =>
+                const visible = (el) => {
+                    const r = el.getBoundingClientRect();
+                    const s = getComputedStyle(el);
+                    return r.width > 0 && r.height > 0 &&
+                        s.display !== 'none' && s.visibility !== 'hidden' &&
+                        r.top >= y + height - 4 && r.top <= y + height + 420 &&
+                        r.left < x + width + 60 && r.right > x - 60;
+                };
+                if (selectors.some(selector =>
                     Array.from(document.querySelectorAll(selector)).some(visible)
-                );
+                )) return true;
+                return Array.from(document.querySelectorAll(
+                    'a, button, [role="option"], [role="button"], [tabindex]:not([tabindex="-1"])'
+                )).some(el => visible(el) && (el.innerText || el.getAttribute('aria-label') || '').trim());
             }""",
+            arg=search_box,
             timeout=12000,
         )
 
+        # Prefer explicit autocomplete semantics; fall back to the first interactive
+        # element in the visible suggestion area for Divar builds with generated classes.
         selectors = (
             '[role="listbox"] [role="option"], '
             '[role="option"], '
@@ -396,21 +408,52 @@ class BrowserWorker:
         for index in range(candidates.count()):
             item = candidates.nth(index)
             try:
-                if item.is_visible() and item.is_enabled():
-                    visible.append(item)
+                box = item.bounding_box()
+                if (
+                    item.is_visible() and item.is_enabled() and box
+                    and box["y"] >= search_box["y"] + search_box["height"] - 4
+                    and box["y"] <= search_box["y"] + search_box["height"] + 420
+                ):
+                    visible.append((box["y"], box["x"], item))
             except Exception:
                 continue
+
+        if not visible:
+            candidates = self.page.locator(
+                'a, button, [role="option"], [role="button"], '
+                '[tabindex]:not([tabindex="-1"])'
+            )
+            for index in range(candidates.count()):
+                item = candidates.nth(index)
+                try:
+                    box = item.bounding_box()
+                    if not item.is_visible() or not item.is_enabled() or not box:
+                        continue
+                    in_suggestion_area = (
+                        search_box["y"] + search_box["height"] - 4
+                        <= box["y"]
+                        <= search_box["y"] + search_box["height"] + 420
+                        and box["x"] < search_box["x"] + search_box["width"] + 60
+                        and box["x"] + box["width"] > search_box["x"] - 60
+                    )
+                    if in_suggestion_area:
+                        visible.append((box["y"], box["x"], item))
+                except Exception:
+                    continue
+
         if not visible:
             raise RuntimeError(
-                "پس از وارد کردن کلمه کلیدی، پیشنهاد قابل کلیک در فهرست جستجو ظاهر نشد."
+                "پس از وارد کردن کلمه کلیدی، گزینه قابل کلیکی در محدوده پیشنهادهای جستجو پیدا نشد."
             )
 
-        visible[0].click(timeout=10000)
+        visible.sort(key=lambda candidate: (candidate[0], candidate[1]))
+        previous_url = self.page.url
+        visible[0][2].click(timeout=10000)
         try:
-            self.page.wait_for_url(lambda url: "/s/" in url, timeout=25000)
+            self.page.wait_for_url(lambda url: url != previous_url, timeout=25000)
         except PlaywrightTimeoutError as exc:
             raise RuntimeError(
-                "اولین پیشنهاد جستجو کلیک شد، اما صفحه نتایج بارگذاری نشد."
+                "اولین پیشنهاد کلیک شد، اما نشانی یا وضعیت صفحه نتایج تغییر نکرد."
             ) from exc
 
     def search_by_keyword(self, request):
@@ -432,7 +475,7 @@ class BrowserWorker:
 
             search_input = self._find_ad_search_input()
             search_input.fill(spec["keyword"], timeout=10000)
-            self._click_first_search_suggestion()
+            self._click_first_search_suggestion(search_input)
             if self.rate_limited.is_set():
                 self.emit("collection_stopped", "http_429")
                 return
