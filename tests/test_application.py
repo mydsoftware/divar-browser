@@ -73,11 +73,31 @@ class KeywordSearchDialogContractTests(unittest.TestCase):
         )
         method_source = ast.get_source_segment(source, method)
         self.assertIn('"keyword": keyword_var.get()', method_source)
-        self.assertIn('"target_count": self.config_data.get("max_ads_per_run", 10)', method_source)
+        self.assertIn('"target_count": count_var.get()', method_source)
+        self.assertIn('count_var = tk.StringVar(', method_source)
+        self.assertIn('self.config_data.get("max_ads_per_run", 30)', method_source)
         self.assertIn('"message": self.config_data.get("message", "سلام")', method_source)
-        self.assertNotIn("count_var", method_source)
-        self.assertNotIn("message_box", method_source)
+        self.assertIn('count_entry = ttk.Entry(', method_source)
         self.assertIn('self.controller.command("keyword_search", request)', method_source)
+
+    def test_keyword_results_show_details_and_editable_chat_message(self):
+        from pathlib import Path
+
+        source = Path("ui/app.py").read_text(encoding="utf-8")
+        self.assertIn("def _load_keyword_result_records(self):", source)
+        self.assertIn("def open_keyword_results(self):", source)
+        self.assertIn('record.get("phone", "")', source)
+        self.assertIn('json.dumps(record, ensure_ascii=False, indent=2)', source)
+        self.assertIn('text="پیام آماده برای ارسال در چت"', source)
+        self.assertIn('self.controller.command("process_one", record["url"])', source)
+        self.assertIn('self.controller.command("process_urls", selected_urls)', source)
+
+    def test_worker_accepts_explicit_reviewed_keyword_urls_for_chat_processing(self):
+        from pathlib import Path
+
+        source = Path("browser/worker.py").read_text(encoding="utf-8")
+        self.assertIn('elif cmd[0] == "process_urls":', source)
+        self.assertIn("self.process_urls(cmd[1])", source)
 
 
 class KeywordSearchSubmitContractTests(unittest.TestCase):
