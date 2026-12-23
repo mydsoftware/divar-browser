@@ -61,7 +61,7 @@ class ApplicationControllerTests(unittest.TestCase):
 
 
 class KeywordSearchDialogContractTests(unittest.TestCase):
-    def test_keyword_dialog_uses_only_keyword_as_user_input(self):
+    def test_keyword_dialog_asks_for_keyword_and_target_count(self):
         import ast
         from pathlib import Path
 
@@ -87,6 +87,7 @@ class KeywordSearchDialogContractTests(unittest.TestCase):
         self.assertIn("def _load_keyword_result_records(self):", source)
         self.assertIn("def open_keyword_results(self):", source)
         self.assertIn('record.get("phone", "")', source)
+        self.assertIn('extracted_at >= started_at', source)
         self.assertIn('json.dumps(record, ensure_ascii=False, indent=2)', source)
         self.assertIn('text="پیام آماده برای ارسال در چت"', source)
         self.assertIn('self.controller.command("process_urls", [record["url"]])', source)
