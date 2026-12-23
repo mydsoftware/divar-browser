@@ -4,10 +4,11 @@ from extraction.search import normalize_keyword_request
 
 
 class FakeSearchLocator:
-    def __init__(self, page, count=1, entries=None):
+    def __init__(self, page, count=1, entries=None, is_suggestion=False):
         self.page = page
         self.value = ""
         self.visible_count = count
+        self.is_suggestion = is_suggestion
         self.entries = entries or [{
             "index": index, "visible": True, "disabled": False,
             "label": "جستجو در همهٔ آگهی‌ها", "tag": "input"
@@ -21,6 +22,11 @@ class FakeSearchLocator:
 
     def nth(self, _index):
         return self
+
+    def bounding_box(self):
+        if self.is_suggestion:
+            return {"x": 110, "y": 145, "width": 300, "height": 36}
+        return {"x": 100, "y": 100, "width": 400, "height": 40}
 
     def is_visible(self):
         return True
@@ -40,7 +46,7 @@ class FakeSearchPage:
     def __init__(self, search_count=1):
         self.url = "https://divar.ir/"
         self.locator_instance = FakeSearchLocator(self, search_count)
-        self.suggestion_locator = FakeSearchLocator(self, 1)
+        self.suggestion_locator = FakeSearchLocator(self, 1, is_suggestion=True)
         self.first_suggestion_clicked = False
         self.visited_urls = []
 
@@ -58,7 +64,7 @@ class FakeSearchPage:
             return self.suggestion_locator
         raise AssertionError(f"Unexpected role: {role}")
 
-    def wait_for_function(self, _script, timeout=None):
+    def wait_for_function(self, _script, timeout=None, arg=None):
         return True
 
     def wait_for_load_state(self, _state, timeout=None):
