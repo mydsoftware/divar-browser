@@ -310,7 +310,25 @@ class BrowserWorker:
         return f"https://divar.ir/s/{parts[1]}"
 
     def _find_ad_search_input(self):
-        """Find the ad-search input by its accessible attributes, not the city picker."""
+        """Wait for Divar hydration, then find the ad-search input (not the city picker)."""
+        self.page.wait_for_function(
+            """() => Array.from(document.querySelectorAll(
+                'input, [role="searchbox"], [contenteditable="true"]'
+            )).some(el => {
+                const rect = el.getBoundingClientRect();
+                const style = getComputedStyle(el);
+                const label = [
+                    el.getAttribute('placeholder'),
+                    el.getAttribute('aria-label'),
+                    el.getAttribute('title'),
+                    el.getAttribute('name')
+                ].filter(Boolean).join(' ');
+                return rect.width > 0 && rect.height > 0 &&
+                    style.display !== 'none' && style.visibility !== 'hidden' &&
+                    label.includes('جستجو') && !label.includes('شهر');
+            })""",
+            timeout=15000,
+        )
         locator = self.page.locator("input, [role='searchbox'], [contenteditable='true']")
         entries = locator.evaluate_all(
             """elements => elements.map((el, index) => {
