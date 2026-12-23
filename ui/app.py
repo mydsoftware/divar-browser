@@ -517,7 +517,7 @@ class App(tk.Tk):
             if not self._save_keyword_result_message(message_widget):
                 return
             record = records[int(selected[0])]
-            self.controller.command("process_one", record["url"])
+            self.controller.command("process_urls", [record["url"]])
             self.status.set("پردازش چت آگهی انتخاب‌شده در صف قرار گرفت.")
 
         def send_all_results():
