@@ -561,10 +561,10 @@ class App(tk.Tk):
                 return
             messagebox.showinfo(
                 "خروجی Excel ذخیره شد",
-                f"فایل پروفایل «{self.config_data.get('_profile_name', '')}» به‌روزرسانی شد.\\n"
-                f"رکورد جدید: {result['added']}\\n"
-                f"رکورد به‌روزشده: {result['updated']}\\n"
-                f"مجموع آگهی‌ها: {result['total']}\\n\\n{result['path']}",
+                f"فایل پروفایل «{self.config_data.get('_profile_name', '')}» به‌روزرسانی شد.\n"
+                f"رکورد جدید: {result['added']}\n"
+                f"رکورد به‌روزشده: {result['updated']}\n"
+                f"مجموع آگهی‌ها: {result['total']}\n\n{result['path']}",
                 parent=dialog,
             )
 
