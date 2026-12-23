@@ -284,9 +284,84 @@ class BrowserWorker:
         finally:
             self.collecting = False
 
+    def _configured_city_search_url(self):
+        """Build the city landing URL from the configured Divar search URL."""
+        from urllib.parse import urlsplit
+
+        configured_url = str(self.config.get("group_url") or "").strip()
+        if not configured_url:
+            raise RuntimeError(
+                "شهر جستجو مشخص نیست؛ ابتدا یک آدرس آگهی/گروه از شهر موردنظر را در فرم فعلی تنظیم کنید."
+            )
+        parsed = urlsplit(configured_url)
+        host = (parsed.hostname or "").lower()
+        parts = [part for part in parsed.path.split("/") if part]
+        if (
+            parsed.scheme not in ("http", "https")
+            or not (host == "divar.ir" or host.endswith(".divar.ir"))
+            or len(parts) < 2
+            or parts[0] != "s"
+            or not parts[1]
+        ):
+            raise RuntimeError(
+                "شهر از تنظیمات فعلی قابل تشخیص نیست. آدرس گروه باید از نوع "
+                "https://divar.ir/s/<city>/... باشد."
+            )
+        return f"https://divar.ir/s/{parts[1]}"
+
+    def _find_ad_search_input(self):
+        """Find the ad-search input by its accessible attributes, not the city picker."""
+        locator = self.page.locator("input, [role='searchbox'], [contenteditable='true']")
+        entries = locator.evaluate_all(
+            """elements => elements.map((el, index) => {
+                const rect = el.getBoundingClientRect();
+                const style = getComputedStyle(el);
+                const visible = rect.width > 0 && rect.height > 0 &&
+                    style.display !== 'none' && style.visibility !== 'hidden' &&
+                    Number(style.opacity || 1) > 0;
+                const attrs = [
+                    el.getAttribute('placeholder'),
+                    el.getAttribute('aria-label'),
+                    el.getAttribute('title'),
+                    el.getAttribute('name'),
+                    el.getAttribute('data-testid'),
+                    el.getAttribute('role')
+                ].filter(Boolean);
+                return {index, visible, disabled: !!el.disabled, label: attrs.join(' '),
+                    tag: el.tagName.toLowerCase()};
+            })"""
+        )
+        ranked = []
+        visible_labels = []
+        for entry in entries:
+            if not entry.get("visible") or entry.get("disabled"):
+                continue
+            label = str(entry.get("label") or "").replace("\u200c", " ")
+            visible_labels.append(label or f"<{entry.get('tag', 'input')}>")
+            if "شهر" in label:
+                continue
+            if "جستجو" in label and "آگهی" in label:
+                ranked.append((100, entry["index"]))
+            elif "جستجو" in label:
+                ranked.append((80, entry["index"]))
+            elif entry.get("role") == "searchbox":
+                ranked.append((60, entry["index"]))
+        if not ranked:
+            raise RuntimeError(
+                "کادر «جستجو در آگهی‌ها» در صفحه شهر پیدا نشد. "
+                f"فیلدهای قابل مشاهده: {visible_labels[:8]}"
+            )
+        best_score = max(score for score, _ in ranked)
+        best = [index for score, index in ranked if score == best_score]
+        if len(best) != 1:
+            raise RuntimeError(
+                "چند کادر جستجوی هم‌اولویت در صفحه شهر پیدا شد؛ "
+                f"فیلدهای قابل مشاهده: {visible_labels[:8]}"
+            )
+        return locator.nth(best[0])
+
     def _click_first_search_suggestion(self):
-        """Click the first visible autocomplete option rendered by Divar's search UI."""
-        # Wait for the autocomplete popup to render after filling the search field.
+        """Click the first visible autocomplete suggestion rendered below the search field."""
         self.page.wait_for_function(
             """() => {
                 const visible = (el) => {
@@ -295,20 +370,26 @@ class BrowserWorker:
                     return r.width > 0 && r.height > 0 &&
                         s.display !== 'none' && s.visibility !== 'hidden';
                 };
-                const lists = Array.from(document.querySelectorAll('[role="listbox"]'))
-                    .filter(visible);
-                return lists.some((list) => Array.from(list.querySelectorAll(
-                    '[role="option"], a, button, [tabindex]:not([tabindex="-1"])'
-                )).some(visible));
+                const selectors = [
+                    '[role="listbox"] [role="option"]',
+                    '[role="option"]',
+                    '[data-testid*="suggest"] a, [data-testid*="suggest"] button',
+                    '[class*="suggest"] a, [class*="suggest"] button',
+                    '[class*="autocomplete"] a, [class*="autocomplete"] button'
+                ];
+                return selectors.some(selector =>
+                    Array.from(document.querySelectorAll(selector)).some(visible)
+                );
             }""",
             timeout=12000,
         )
 
         selectors = (
             '[role="listbox"] [role="option"], '
-            '[role="listbox"] a, '
-            '[role="listbox"] button, '
-            '[role="option"]'
+            '[role="option"], '
+            '[data-testid*="suggest"] a, [data-testid*="suggest"] button, '
+            '[class*="suggest"] a, [class*="suggest"] button, '
+            '[class*="autocomplete"] a, [class*="autocomplete"] button'
         )
         candidates = self.page.locator(selectors)
         visible = []
@@ -321,21 +402,19 @@ class BrowserWorker:
                 continue
         if not visible:
             raise RuntimeError(
-                "پس از وارد کردن کلمه کلیدی، پیشنهاد قابل انتخابی در فهرست جستجو ظاهر نشد؛ "
-                "برای جلوگیری از انتخاب اشتباه، هیچ گزینه‌ای کلیک نشد."
+                "پس از وارد کردن کلمه کلیدی، پیشنهاد قابل کلیک در فهرست جستجو ظاهر نشد."
             )
 
-        # The requested behavior is explicit: choose the first visible suggestion.
         visible[0].click(timeout=10000)
         try:
             self.page.wait_for_url(lambda url: "/s/" in url, timeout=25000)
         except PlaywrightTimeoutError as exc:
             raise RuntimeError(
-                "اولین پیشنهاد جستجو کلیک شد، اما صفحه نتایج جستجو بارگذاری نشد."
+                "اولین پیشنهاد جستجو کلیک شد، اما صفحه نتایج بارگذاری نشد."
             ) from exc
 
     def search_by_keyword(self, request):
-        """Search through Divar autocomplete, select its first suggestion, then extract details."""
+        """Open the configured city, search in all ads, select first suggestion, then extract."""
         from extraction.search import normalize_keyword_request
 
         try:
@@ -343,31 +422,16 @@ class BrowserWorker:
             if self.rate_limited.is_set():
                 self.emit("collection_stopped", "http_429")
                 return
-            self.emit("status", f"در حال باز کردن جستجوی دیوار برای «{spec['keyword']}»...")
-            self.page.goto("https://divar.ir", wait_until="domcontentloaded", timeout=60000)
+            city_url = self._configured_city_search_url()
+            self.emit("status", f"در حال باز کردن صفحه شهر برای جستجوی «{spec['keyword']}»...")
+            self.page.goto(city_url, wait_until="domcontentloaded", timeout=60000)
+            self.page.wait_for_load_state("domcontentloaded", timeout=15000)
             if self.rate_limited.is_set():
                 self.emit("collection_stopped", "http_429")
                 return
 
-            candidates = self.page.locator(
-                'input[type="search"], input[placeholder*="جستجو"], '
-                'input[aria-label*="جستجو"], [role="searchbox"]'
-            )
-            visible = []
-            for index in range(candidates.count()):
-                item = candidates.nth(index)
-                try:
-                    if item.is_visible() and item.is_enabled():
-                        visible.append(item)
-                except Exception:
-                    continue
-            if len(visible) != 1:
-                raise RuntimeError(
-                    "کادر جستجوی یکتای قابل مشاهده در رابط دیوار پیدا نشد؛ "
-                    "ساختار صفحه را بررسی کنید."
-                )
-
-            visible[0].fill(spec["keyword"], timeout=7000)
+            search_input = self._find_ad_search_input()
+            search_input.fill(spec["keyword"], timeout=10000)
             self._click_first_search_suggestion()
             if self.rate_limited.is_set():
                 self.emit("collection_stopped", "http_429")
