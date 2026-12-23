@@ -309,226 +309,166 @@ class BrowserWorker:
             )
         return f"https://divar.ir/s/{parts[1]}"
 
-    def _find_ad_search_input(self):
-        """Wait for Divar hydration, then find the ad-search input (not the city picker)."""
-        self.page.wait_for_function(
-            """() => Array.from(document.querySelectorAll(
-                'input, [role="searchbox"], [contenteditable="true"]'
-            )).some(el => {
-                const rect = el.getBoundingClientRect();
-                const style = getComputedStyle(el);
-                const label = [
-                    el.getAttribute('placeholder'),
-                    el.getAttribute('aria-label'),
-                    el.getAttribute('title'),
-                    el.getAttribute('name')
-                ].filter(Boolean).join(' ');
-                return rect.width > 0 && rect.height > 0 &&
-                    style.display !== 'none' && style.visibility !== 'hidden' &&
-                    label.includes('جستجو') && !label.includes('شهر');
-            })""",
-            timeout=15000,
-        )
-        locator = self.page.locator("input, [role='searchbox'], [contenteditable='true']")
-        entries = locator.evaluate_all(
-            """elements => elements.map((el, index) => {
-                const rect = el.getBoundingClientRect();
-                const style = getComputedStyle(el);
-                const visible = rect.width > 0 && rect.height > 0 &&
-                    style.display !== 'none' && style.visibility !== 'hidden' &&
-                    Number(style.opacity || 1) > 0;
-                const attrs = [
-                    el.getAttribute('placeholder'),
-                    el.getAttribute('aria-label'),
-                    el.getAttribute('title'),
-                    el.getAttribute('name'),
-                    el.getAttribute('data-testid'),
-                    el.getAttribute('role')
-                ].filter(Boolean);
-                return {index, visible, disabled: !!el.disabled, label: attrs.join(' '),
-                    tag: el.tagName.toLowerCase()};
-            })"""
-        )
-        ranked = []
-        visible_labels = []
-        for entry in entries:
-            if not entry.get("visible") or entry.get("disabled"):
-                continue
-            label = str(entry.get("label") or "").replace("\u200c", " ")
-            visible_labels.append(label or f"<{entry.get('tag', 'input')}>")
-            if "شهر" in label:
-                continue
-            if "جستجو" in label and "آگهی" in label:
-                ranked.append((100, entry["index"]))
-            elif "جستجو" in label:
-                ranked.append((80, entry["index"]))
-            elif entry.get("role") == "searchbox":
-                ranked.append((60, entry["index"]))
-        if not ranked:
+    def _click_first_search_suggestion(self):
+        """Click the first option inside Divar's actual autocomplete container."""
+        clicked = self.page.evaluate("""() => {
+            const input = document.querySelector(
+                'input[name="search"][placeholder="جستجو در همهٔ آگهی‌ها"]'
+            ) || document.querySelector('input[name="search"]');
+            if (!input) return {ok:false, reason:'search_input_missing'};
+
+            const visible = (el) => {
+                if (!el || !el.getBoundingClientRect) return false;
+                const r = el.getBoundingClientRect();
+                const s = getComputedStyle(el);
+                return r.width > 0 && r.height > 0 &&
+                    s.display !== 'none' && s.visibility !== 'hidden' &&
+                    s.opacity !== '0';
+            };
+            const controlled = (
+                input.getAttribute('aria-controls') ||
+                input.getAttribute('aria-owns') || ''
+            ).split(/\s+/).filter(Boolean);
+            const roots = controlled
+                .map(id => document.getElementById(id))
+                .filter(visible);
+            const containers = Array.from(document.querySelectorAll(
+                '[role="listbox"], [data-testid*="suggest"], ' +
+                '[class*="suggestion"], [class*="suggest"], [class*="autocomplete"]'
+            )).filter(visible);
+            const scopes = [...new Set([...roots, ...containers])];
+            const unique = (items) => [...new Set(items)];
+            let options = unique(scopes.flatMap(root =>
+                Array.from(root.querySelectorAll('[role="option"]'))
+            )).filter(el => visible(el) &&
+                (el.innerText || el.textContent || '').trim());
+
+            if (!options.length) {
+                options = unique(scopes.flatMap(root =>
+                    Array.from(root.querySelectorAll(
+                        'a[href], button, [role="button"], li'
+                    ))
+                )).filter(el => visible(el) &&
+                    (el.innerText || el.textContent || '').trim() &&
+                    !el.closest('header, footer, nav'));
+            }
+            if (!options.length) {
+                options = Array.from(document.querySelectorAll('[role="option"]'))
+                    .filter(el => visible(el) &&
+                    (el.innerText || el.textContent || '').trim());
+            }
+            const first = options[0];
+            if (!first) return {
+                ok:false, reason:'suggestion_not_found',
+                controlled, containerCount:containers.length
+            };
+            const text = (first.innerText || first.textContent || '').trim()
+                .replace(/\s+/g, ' ').slice(0, 180);
+            first.click();
+            return {ok:true, text};
+        }""")
+        if not clicked or not clicked.get("ok"):
+            reason = (clicked or {}).get("reason", "unknown")
             raise RuntimeError(
-                "کادر «جستجو در آگهی‌ها» در صفحه شهر پیدا نشد. "
-                f"فیلدهای قابل مشاهده: {visible_labels[:8]}"
+                "اولین پیشنهاد جستجو در فهرست autocomplete پیدا نشد "
+                f"(reason={reason}). از دکمه «بررسی ساختار صفحه» برای ثبت DOM استفاده کنید."
             )
-        best_score = max(score for score, _ in ranked)
-        best = [index for score, index in ranked if score == best_score]
-        if len(best) != 1:
-            raise RuntimeError(
-                "چند کادر جستجوی هم‌اولویت در صفحه شهر پیدا شد؛ "
-                f"فیلدهای قابل مشاهده: {visible_labels[:8]}"
-            )
-        return locator.nth(best[0])
-
-    def _click_first_search_suggestion(self, search_input):
-        """Click the first visible autocomplete item directly beneath the ad-search input."""
-        search_box = search_input.bounding_box()
-        if not search_box:
-            raise RuntimeError("موقعیت کادر جستجوی آگهی در صفحه قابل تشخیص نیست.")
-
-        self.page.wait_for_function(
-            """({x, y, width, height}) => {
-                const selectors = [
-                    '[role="listbox"] [role="option]',
-                    '[role="option"]',
-                    '[data-testid*="suggest"] a, [data-testid*="suggest"] button',
-                    '[class*="suggest"] a, [class*="suggest"] button',
-                    '[class*="autocomplete"] a, [class*="autocomplete"] button'
-                ];
-                const overlayItem = (el) => {
-                    let node = el;
-                    for (let depth = 0; node && depth < 6; depth++, node = node.parentElement) {
-                        const position = getComputedStyle(node).position;
-                        if (position === 'absolute' || position === 'fixed') return true;
-                    }
-                    return false;
-                };
-                const visible = (el) => {
-                    const r = el.getBoundingClientRect();
-                    const s = getComputedStyle(el);
-                    return r.width > 0 && r.height > 0 &&
-                        s.display !== 'none' && s.visibility !== 'hidden' &&
-                        r.top >= y + height - 4 && r.top <= y + height + 420 &&
-                        r.left < x + width + 60 && r.right > x - 60;
-                };
-                if (selectors.some(selector =>
-                    Array.from(document.querySelectorAll(selector)).some(visible)
-                )) return true;
-                return Array.from(document.querySelectorAll(
-                    'a, button, [role="option"], [role="button"], [tabindex]:not([tabindex="-1"])'
-                )).some(el => visible(el) && overlayItem(el) &&
-                    (el.innerText || el.getAttribute('aria-label') || '').trim());
-            }""",
-            arg=search_box,
-            timeout=12000,
-        )
-
-        # Prefer explicit autocomplete semantics; fall back to the first interactive
-        # element in the visible suggestion area for Divar builds with generated classes.
-        selectors = (
-            '[role="listbox"] [role="option"], '
-            '[role="option"], '
-            '[data-testid*="suggest"] a, [data-testid*="suggest"] button, '
-            '[class*="suggest"] a, [class*="suggest"] button, '
-            '[class*="autocomplete"] a, [class*="autocomplete"] button'
-        )
-        candidates = self.page.locator(selectors)
-        visible = []
-        for index in range(candidates.count()):
-            item = candidates.nth(index)
-            try:
-                box = item.bounding_box()
-                if (
-                    item.is_visible() and item.is_enabled() and box
-                    and box["y"] >= search_box["y"] + search_box["height"] - 4
-                    and box["y"] <= search_box["y"] + search_box["height"] + 420
-                ):
-                    visible.append((box["y"], box["x"], item))
-            except Exception:
-                continue
-
-        if not visible:
-            candidates = self.page.locator(
-                'a, button, [role="option"], [role="button"], '
-                '[tabindex]:not([tabindex="-1"])'
-            )
-            geometry = candidates.evaluate_all(
-                """elements => elements.map((el, index) => {
-                    const rect = el.getBoundingClientRect();
-                    const style = getComputedStyle(el);
-                    let node = el, overlay = false;
-                    for (let depth = 0; node && depth < 6; depth++, node = node.parentElement) {
-                        const position = getComputedStyle(node).position;
-                        if (position === 'absolute' || position === 'fixed') {
-                            overlay = true;
-                            break;
-                        }
-                    }
-                    return {
-                        index, x: rect.x, y: rect.y, width: rect.width, height: rect.height,
-                        visible: rect.width > 0 && rect.height > 0 &&
-                            style.display !== 'none' && style.visibility !== 'hidden',
-                        disabled: !!el.disabled, overlay
-                    };
-                })"""
-            )
-            for entry in geometry:
-                try:
-                    box = entry
-                    in_suggestion_area = (
-                        entry.get("visible") and not entry.get("disabled")
-                        and entry.get("overlay")
-                        and search_box["y"] + search_box["height"] - 4
-                        <= box["y"]
-                        <= search_box["y"] + search_box["height"] + 420
-                        and box["x"] < search_box["x"] + search_box["width"] + 60
-                        and box["x"] + box["width"] > search_box["x"] - 60
-                    )
-                    if in_suggestion_area:
-                        visible.append((box["y"], box["x"], candidates.nth(entry["index"])))
-                except Exception:
-                    continue
-
-        if not visible:
-            raise RuntimeError(
-                "پس از وارد کردن کلمه کلیدی، گزینه قابل کلیکی در محدوده پیشنهادهای جستجو پیدا نشد."
-            )
-
-        visible.sort(key=lambda candidate: (candidate[0], candidate[1]))
-        previous_url = self.page.url
-        visible[0][2].click(timeout=10000)
-        try:
-            self.page.wait_for_url(lambda url: url != previous_url, timeout=25000)
-        except PlaywrightTimeoutError as exc:
-            raise RuntimeError(
-                "اولین پیشنهاد کلیک شد، اما نشانی یا وضعیت صفحه نتایج تغییر نکرد."
-            ) from exc
+        return clicked.get("text", "")
 
     def search_by_keyword(self, request):
-        """Open the configured city, search in all ads, select first suggestion, then extract."""
+        """Search in the already-open city listing, click the first suggestion, then extract."""
         from extraction.search import normalize_keyword_request
 
         try:
             spec = normalize_keyword_request(request)
-            if self.rate_limited.is_set():
-                self.emit("collection_stopped", "http_429")
-                return
-            city_url = self._configured_city_search_url()
-            self.emit("status", f"در حال باز کردن صفحه شهر برای جستجوی «{spec['keyword']}»...")
-            self.page.goto(city_url, wait_until="domcontentloaded", timeout=60000)
-            self.page.wait_for_load_state("domcontentloaded", timeout=15000)
+            if self.page is None:
+                raise RuntimeError("مرورگر آماده نیست.")
             if self.rate_limited.is_set():
                 self.emit("collection_stopped", "http_429")
                 return
 
-            search_input = self._find_ad_search_input()
-            search_input.fill(spec["keyword"], timeout=10000)
-            self._click_first_search_suggestion(search_input)
+            # BrowserWorker.run() opens config['group_url'] before processing commands.
+            # Keep that city/category page; only fall back to its city landing page if needed.
+            current_url = str(self.page.url or "")
+            if "/s/" not in current_url:
+                city_url = self._configured_city_search_url()
+                self.emit("status", f"در حال باز کردن صفحه شهر برای جستجوی «{spec['keyword']}»...")
+                self.page.goto(city_url, wait_until="domcontentloaded", timeout=60000)
+
+            self.page.wait_for_function(
+                """() => {
+                    const el = document.querySelector(
+                        'input[name="search"][placeholder="جستجو در همهٔ آگهی‌ها"]'
+                    ) || document.querySelector('input[name="search"]');
+                    if (!el) return false;
+                    const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+                    return r.width > 0 && r.height > 0 &&
+                        s.display !== 'none' && s.visibility !== 'hidden' &&
+                        !el.disabled;
+                }""",
+                timeout=15000,
+            )
+            exact = self.page.locator(
+                'input[name="search"][placeholder="جستجو در همهٔ آگهی‌ها"]'
+            )
+            candidates = exact if exact.count() else self.page.locator('input[name="search"]')
+            visible = []
+            for index in range(candidates.count()):
+                item = candidates.nth(index)
+                try:
+                    if item.is_visible() and item.is_enabled():
+                        visible.append(item)
+                except Exception:
+                    continue
+            if len(visible) != 1:
+                raise RuntimeError(
+                    "کادر جستجوی آگهی دیوار با مشخصات input[name='search'] "
+                    "به‌صورت یکتا و قابل مشاهده پیدا نشد."
+                )
+
+            before_url = self.page.url
+            before_links = self._read_listing_state().get("links", [])
+            visible[0].fill(spec["keyword"], timeout=10000)
+            self.page.wait_for_timeout(900)
+            if self.stop_event.is_set():
+                self.emit("collection_stopped", "user")
+                return
             if self.rate_limited.is_set():
                 self.emit("collection_stopped", "http_429")
                 return
 
+            selected_text = self._click_first_search_suggestion()
+            self.emit(
+                "status",
+                f"اولین پیشنهاد «{selected_text}» انتخاب شد؛ منتظر نتایج جستجو هستم..."
+            )
+            try:
+                self.page.wait_for_function(
+                    """({url, links}) => {
+                        if (location.href !== url) return true;
+                        const normalize = value => value.split('?')[0].split('#')[0];
+                        const current = Array.from(document.querySelectorAll('a[href*="/v/"]'))
+                            .map(a => normalize(a.href));
+                        const known = links.map(normalize);
+                        return current.length > 0 &&
+                            (current.length !== known.length ||
+                             current.some((href, i) => href !== known[i]));
+                    }""",
+                    arg={"url": before_url, "links": before_links},
+                    timeout=20000,
+                )
+            except PlaywrightTimeoutError as exc:
+                raise RuntimeError(
+                    "اولین پیشنهاد کلیک شد، اما تغییر URL یا بارگذاری نتایج جدید تأیید نشد؛ "
+                    "برای جلوگیری از استخراج صفحه قبلی، عملیات متوقف شد."
+                ) from exc
+
+            if self.rate_limited.is_set():
+                self.emit("collection_stopped", "http_429")
+                return
             self.config["message"] = spec["message"] or self.config.get("message", "سلام")
             self.config["max_ads_per_run"] = spec["target_count"]
-            self.emit("status", f"اولین پیشنهاد انتخاب شد؛ جمع‌آوری حداکثر {spec['target_count']} آگهی آغاز می‌شود.")
+            self.emit("status", f"نتایج جستجو آماده شد؛ جمع‌آوری حداکثر {spec['target_count']} آگهی آغاز می‌شود.")
             self.collect(spec["target_count"])
             if self.ads and not self.stop_event.is_set() and not self.rate_limited.is_set():
                 self.extract_details()
