@@ -390,6 +390,7 @@ class BrowserWorker:
             # BrowserWorker.run() opens config['group_url'] before processing commands.
             # Keep that city/category page; only fall back to its city landing page if needed.
             current_url = str(self.page.url or "")
+            self.emit("status", f"در حال جستجوی «{spec['keyword']}» در کادر اصلی دیوار...")
             if "/s/" not in current_url:
                 city_url = self._configured_city_search_url()
                 self.emit("status", f"در حال باز کردن صفحه شهر برای جستجوی «{spec['keyword']}»...")
