@@ -531,8 +531,11 @@ class App(tk.Tk):
                 return
             if not self._save_keyword_result_message(message_widget):
                 return
-            self.controller.command("process")
-            self.status.set("پردازش چت آگهی‌های مجاز در صف قرار گرفت.")
+            selected_urls = [record["url"] for record in records]
+            self.controller.command("process_urls", selected_urls)
+            self.status.set(
+                f"پردازش چت {len(selected_urls)} آگهیِ دارای جزئیات در صف قرار گرفت."
+            )
 
         ttk.Button(actions, text="ارسال در چت آگهی انتخاب‌شده", command=send_selected_result).pack(side="left", padx=4)
         ttk.Button(actions, text="ارسال گروهی", command=send_all_results).pack(side="left", padx=4)
