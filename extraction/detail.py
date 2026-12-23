@@ -88,6 +88,19 @@ DETAIL_PAYLOAD_JS = r"""() => {
       return true;
     } catch (_) { return false; }
   };
+  const isVisible = (el) => {
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return rect.width > 0 && rect.height > 0 &&
+      style.display !== 'none' && style.visibility !== 'hidden';
+  };
+  // Capture only a phone number already exposed as a visible tel: link.
+  // Never click reveal controls or infer hidden/private contact details.
+  const phoneLinks = Array.from(document.querySelectorAll('a[href^="tel:"]'))
+    .filter(isVisible)
+    .map((node) => clean(node.getAttribute('href').slice(4), 40))
+    .filter(Boolean);
+  const visiblePhone = phoneLinks.length === 1 ? phoneLinks[0] : '';
   const images = Array.from(document.images).map((img) => img.currentSrc || img.src || '')
     .filter(isLikelyAdImage);
   const ogImage = meta('meta[property="og:image"]');
@@ -101,6 +114,7 @@ DETAIL_PAYLOAD_JS = r"""() => {
     pricePerMeter: priceRow('قیمت هر متر'),
     currency: meta('meta[property="product:price:currency"]') || meta('meta[property="og:price:currency"]') || (priceRow('قیمت کل').includes('تومان') ? 'تومان' : ''),
     location: parsedLocation,
+    phone: visiblePhone,
     jsonLd,
     attributes: [...pairs, ...features],
     imageUrls: Array.from(new Set(images)).slice(0, 40)
@@ -224,6 +238,7 @@ def parse_detail_payload(payload, expected_url=None):
         "price_per_meter": _first(payload.get("pricePerMeter")),
         "currency": _first(payload.get("currency"), offers.get("priceCurrency")),
         "location": _first(payload.get("location"), location),
+        "phone": _first(payload.get("phone")),
         "attributes": attributes,
         "image_urls": image_urls,
         "schema_types": sorted({
