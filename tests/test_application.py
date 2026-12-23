@@ -89,7 +89,7 @@ class KeywordSearchDialogContractTests(unittest.TestCase):
         self.assertIn('record.get("phone", "")', source)
         self.assertIn('json.dumps(record, ensure_ascii=False, indent=2)', source)
         self.assertIn('text="پیام آماده برای ارسال در چت"', source)
-        self.assertIn('self.controller.command("process_one", record["url"])', source)
+        self.assertIn('self.controller.command("process_urls", [record["url"]])', source)
         self.assertIn('self.controller.command("process_urls", selected_urls)', source)
 
     def test_worker_accepts_explicit_reviewed_keyword_urls_for_chat_processing(self):
@@ -101,6 +101,12 @@ class KeywordSearchDialogContractTests(unittest.TestCase):
 
 
 class KeywordSearchSubmitContractTests(unittest.TestCase):
+    def test_default_collection_count_is_thirty(self):
+        from core.settings import DEFAULT_CONFIG
+
+        self.assertEqual(DEFAULT_CONFIG["max_ads_per_run"], 30)
+
+
     def test_keyword_search_submits_with_enter_without_autocomplete_click(self):
         import ast
         from pathlib import Path
