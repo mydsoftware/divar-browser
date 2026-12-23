@@ -268,59 +268,63 @@ class App(tk.Tk):
         self.workspace.pack(fill="both", expand=True)
 
     def open_keyword_dialog(self):
+        """Show a compact, responsive dialog whose only user input is the keyword."""
         from extraction.search import normalize_keyword_request
 
         dialog = tk.Toplevel(self)
-        dialog.title("استخراج بر اساس کلمه کلیدی")
+        dialog.title("جستجو و استخراج با کلمه کلیدی")
         dialog.transient(self)
-        dialog.geometry("460x390")
-        dialog.minsize(340, 320)
-        dialog.resizable(True, True)
-        frame = ttk.Frame(dialog, padding=18)
+        dialog.resizable(True, False)
+        dialog.minsize(300, 150)
+
+        frame = ttk.Frame(dialog, padding=16)
         frame.pack(fill="both", expand=True)
         frame.columnconfigure(0, weight=1)
 
-        ttk.Label(frame, text="کلمه کلیدی").grid(row=0, column=0, sticky="e", pady=(0, 4))
+        ttk.Label(
+            frame, text="کلمه کلیدی موردنظر را وارد کنید:",
+            justify="right", anchor="e",
+        ).grid(row=0, column=0, sticky="ew", pady=(0, 7))
+
         keyword_var = tk.StringVar()
         keyword_entry = ttk.Entry(frame, textvariable=keyword_var, justify="right")
         keyword_entry.grid(row=1, column=0, sticky="ew", pady=(0, 12))
 
-        ttk.Label(frame, text="تعداد آگهی موردنظر").grid(row=2, column=0, sticky="e", pady=(0, 4))
-        count_var = tk.StringVar(value=str(self.config_data.get("max_ads_per_run", 10)))
-        count_entry = ttk.Entry(frame, textvariable=count_var, justify="center")
-        count_entry.grid(row=3, column=0, sticky="ew", pady=(0, 12))
-
-        ttk.Label(frame, text="متن پیام (ارسال فقط پس از تأیید و احراز رضایت)").grid(
-            row=4, column=0, sticky="e", pady=(0, 4)
-        )
-        message_box = tk.Text(frame, height=4, wrap="word")
-        message_box.grid(row=5, column=0, sticky="nsew", pady=(0, 10))
-        message_box.insert("1.0", self.config_data.get("message", "سلام"))
-        frame.rowconfigure(5, weight=1)
-
         def begin():
             try:
+                # The dialog deliberately asks for only one value. Collection
+                # limit and message are inherited from the active profile.
                 request = normalize_keyword_request({
                     "keyword": keyword_var.get(),
-                    "target_count": count_var.get(),
-                    "message": message_box.get("1.0", "end").strip(),
+                    "target_count": self.config_data.get("max_ads_per_run", 10),
+                    "message": self.config_data.get("message", "سلام"),
                 })
             except ValueError as exc:
                 messagebox.showerror("ورودی نامعتبر", str(exc), parent=dialog)
+                keyword_entry.focus_set()
                 return
+
             if self._collection_pending or self._details_pending or (
-                self.thread and self.thread.is_alive() and getattr(self.worker, "collecting", False)
+                self.thread and self.thread.is_alive()
+                and getattr(self.worker, "collecting", False)
             ):
-                messagebox.showwarning("عملیات فعال است", "ابتدا عملیات جاری را تمام یا متوقف کنید.", parent=dialog)
+                messagebox.showwarning(
+                    "عملیات فعال است",
+                    "ابتدا عملیات جاری را تمام یا متوقف کنید.",
+                    parent=dialog,
+                )
                 return
-            self.config_data["message"] = request["message"] or self.config_data.get("message", "سلام")
-            self.config_data["max_ads_per_run"] = request["target_count"]
+
             self._save_profile_config()
             if not self.thread or not self.thread.is_alive():
                 self.start()
             if not self.thread or not self.thread.is_alive():
-                messagebox.showerror("Chrome", "مرورگر راه‌اندازی نشد؛ گزارش وضعیت را بررسی کنید.", parent=dialog)
+                messagebox.showerror(
+                    "Chrome", "مرورگر راه‌اندازی نشد؛ گزارش وضعیت را بررسی کنید.",
+                    parent=dialog,
+                )
                 return
+
             self._keyword_auto_send_pending = True
             self._keyword_authorized = False
             self._collection_pending = True
@@ -329,12 +333,26 @@ class App(tk.Tk):
             dialog.destroy()
 
         buttons = ttk.Frame(frame)
-        buttons.grid(row=6, column=0, sticky="ew")
-        ttk.Button(buttons, text="شروع جستجو و استخراج", command=begin).pack(side="right")
-        ttk.Button(buttons, text="انصراف", command=dialog.destroy).pack(side="right", padx=8)
-        keyword_entry.focus_set()
-        dialog.bind("<Return>", lambda _event: begin())
+        buttons.grid(row=2, column=0, sticky="ew")
+        buttons.columnconfigure(0, weight=1)
+        ttk.Button(
+            buttons, text="شروع جستجو و استخراج", command=begin,
+        ).grid(row=0, column=1, sticky="e")
+        ttk.Button(
+            buttons, text="انصراف", command=dialog.destroy,
+        ).grid(row=0, column=0, sticky="w")
+
+        keyword_entry.bind("<Return>", lambda _event: begin())
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        dialog.bind("<Configure>", lambda event: None)
+        keyword_entry.focus_set()
+        dialog.grab_set()
+        dialog.update_idletasks()
+        width = max(320, min(520, self.winfo_width() - 40))
+        height = 155
+        x = self.winfo_rootx() + max(0, (self.winfo_width() - width) // 2)
+        y = self.winfo_rooty() + max(0, (self.winfo_height() - height) // 2)
+        dialog.geometry(f"{width}x{height}+{x}+{y}")
 
     def _profile_label(self, profile):
         return f"{profile['name']}  [{profile['id']}]"
