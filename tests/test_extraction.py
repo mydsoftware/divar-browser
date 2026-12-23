@@ -69,6 +69,18 @@ class DetailExtractionTests(unittest.TestCase):
         ])
         self.assertNotIn("phone", record)
 
+    def test_dom_collects_only_already_visible_tel_links(self):
+        self.assertIn("a[href^=\"tel:\"]", DETAIL_PAYLOAD_JS)
+        self.assertIn(".filter(isVisible)", DETAIL_PAYLOAD_JS)
+        self.assertIn("Never click reveal controls", DETAIL_PAYLOAD_JS)
+
+    def test_phone_field_is_backward_compatible_and_optional(self):
+        payload = {"url": "https://divar.ir/v/phone-ad", "title": "عنوان", "phone": "+982161234567"}
+        record = parse_detail_payload(payload)
+        self.assertEqual(record["phone"], "+982161234567")
+        old_record = parse_detail_payload({"url": "https://divar.ir/v/old-ad", "title": "قدیمی"})
+        self.assertEqual(old_record["phone"], "")
+
     def test_dom_collector_pairs_divar_grouped_table_cells_by_column(self):
         self.assertIn("table.querySelector('tr.kt-group-row__heading')", DETAIL_PAYLOAD_JS)
         self.assertIn("table.querySelector('tr.kt-group-row__data-row')", DETAIL_PAYLOAD_JS)
