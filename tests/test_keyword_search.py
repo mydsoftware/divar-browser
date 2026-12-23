@@ -54,6 +54,8 @@ class KeywordSearchWorkerTests(unittest.TestCase):
         worker.search_by_keyword({"keyword": "خانه", "target_count": 3})
         self.assertEqual(worker.ads, [])
         self.assertEqual(worker.page.url, "https://divar.ir")
+        initial_event = worker.events.get_nowait()
+        self.assertEqual(initial_event.kind, "status")
         event = worker.events.get_nowait()
         self.assertEqual(event.kind, "error")
         self.assertIn("کادر جستجوی یکتای قابل مشاهده", event.value)
