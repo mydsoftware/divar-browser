@@ -792,21 +792,28 @@ class App(tk.Tk):
                         f"{value.get('errors', 0)} ناموفق. فایل: {value.get('path', '')}"
                     )
                     if self._keyword_auto_send_pending:
-                        if self._keyword_authorized and self.worker is not None:
+                        if (
+                            self._keyword_authorized
+                            and self.worker is not None
+                            and value.get("records", 0) > 0
+                            and value.get("errors", 0) == 0
+                        ):
                             self.worker.config["message"] = self.config_data.get("message", "سلام")
                             self.controller.command("process")
                             self.status.set(
-                                "استخراج تمام شد؛ پردازش چت‌ها و ارسال پیام برای آگهی‌های تأییدشده آغاز می‌شود."
+                                "استخراج کامل شد و رضایت تأیید شد؛ ورود به چت و ارسال پیام آغاز می‌شود."
                             )
                         else:
                             self.status.set(
-                                "استخراج تمام شد؛ چون رضایت همه دریافت‌کنندگان تأیید نشد، هیچ پیامی ارسال نشد."
+                                "ارسال خودکار انجام نشد؛ رضایت تأیید نشده یا استخراج جزئیات کامل نبوده است."
                             )
                         self._keyword_auto_send_pending = False
                         self._keyword_authorized = False
                     messagebox.showinfo("استخراج جزئیات", self.status.get(), parent=self)
                 elif kind == "details_stopped":
                     self._details_pending = False
+                    self._keyword_auto_send_pending = False
+                    self._keyword_authorized = False
                     reason = "محدودیت HTTP 429" if value.get("reason") == "http_429" else "درخواست کاربر"
                     self.status.set(
                         f"استخراج جزئیات متوقف شد؛ {value.get('records', 0)} رکورد ذخیره شد. علت: {reason}"
