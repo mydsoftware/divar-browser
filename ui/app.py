@@ -78,7 +78,7 @@ class App(tk.Tk):
 
         root.columnconfigure(0, weight=1)
         root.columnconfigure(1, weight=1)
-        root.rowconfigure(8, weight=1)
+        root.rowconfigure(9, weight=1)
 
         ttk.Label(root, text="لینک گروه دیوار").grid(
             row=0, column=0, columnspan=2, sticky="w"
@@ -114,19 +114,35 @@ class App(tk.Tk):
         ttk.Button(
             category_frame, text="مدیریت فیلترهای ذخیره‌شده",
             command=self.open_filter_manager,
-        ).grid(row=3, column=0, columnspan=2, sticky="e", pady=(6, 0))
+        ).grid(row=11, column=0, columnspan=2, sticky="e", pady=(6, 0))
         self.refresh_category_controls()
 
+
+        keyword_frame = ttk.LabelFrame(root, text="جستجوی مستقل با کلمه کلیدی", padding=8)
+        keyword_frame.grid(row=11, column=0, columnspan=2, sticky="ew", pady=(0, 7))
+        keyword_frame.columnconfigure(0, weight=1)
+        self.keyword_var = tk.StringVar()
+        self.keyword_entry = ttk.Entry(
+            keyword_frame, textvariable=self.keyword_var, justify="right"
+        )
+        self.keyword_entry.grid(row=0, column=0, sticky="ew", padx=(0, 6))
+        self.keyword_entry.insert(0, "")
+        ttk.Button(
+            keyword_frame, text="جستجو و استخراج",
+            command=self.search_keyword,
+        ).grid(row=0, column=1, sticky="ew")
+        self.keyword_entry.bind("<Return>", lambda _event: self.search_keyword())
+
         ttk.Label(root, text="متن پیام").grid(
-            row=3, column=0, columnspan=2, sticky="w"
+            row=11, column=0, columnspan=2, sticky="w"
         )
         self.message = tk.StringVar(value=self.config_data.get("message", "سلام"))
         ttk.Entry(root, textvariable=self.message).grid(
-            row=4, column=0, columnspan=2, sticky="ew", pady=(3, 7)
+            row=11, column=0, columnspan=2, sticky="ew", pady=(3, 7)
         )
 
         action_bar = ttk.Frame(root)
-        action_bar.grid(row=5, column=0, columnspan=2, sticky="ew", pady=(0, 5))
+        action_bar.grid(row=11, column=0, columnspan=2, sticky="ew", pady=(0, 5))
         action_buttons = [
             ("۱. اجرای Chrome", self.start),
             ("۲. جمع‌آوری آگهی‌ها", self.open_collect_dialog),
@@ -155,7 +171,7 @@ class App(tk.Tk):
         action_bar.bind("<Configure>", arrange_actions)
 
         send_bar = ttk.Frame(root)
-        send_bar.grid(row=6, column=0, columnspan=2, sticky="ew", pady=(0, 5))
+        send_bar.grid(row=11, column=0, columnspan=2, sticky="ew", pady=(0, 5))
         send_widgets = [
             ttk.Button(send_bar, text="ارسال پیام تکی", command=self.send_selected),
             ttk.Button(send_bar, text="ارسال پیام گروهی", command=self.send_group),
@@ -179,10 +195,10 @@ class App(tk.Tk):
         ttk.Label(
             root,
             text="آگهی‌های پیدا شده (برای ارسال تکی، یک آگهی را انتخاب کنید)",
-        ).grid(row=7, column=0, columnspan=2, sticky="w")
+        ).grid(row=11, column=0, columnspan=2, sticky="w")
 
         list_frame = ttk.Frame(root)
-        list_frame.grid(row=8, column=0, columnspan=2, sticky="nsew", pady=3)
+        list_frame.grid(row=11, column=0, columnspan=2, sticky="nsew", pady=3)
         list_frame.columnconfigure(0, weight=1)
         list_frame.rowconfigure(0, weight=1)
 
@@ -203,7 +219,7 @@ class App(tk.Tk):
             padding=6, anchor="w", justify="right",
         )
         status_label.grid(
-            row=9, column=0, columnspan=2, sticky="ew", pady=(3, 5)
+            row=11, column=0, columnspan=2, sticky="ew", pady=(3, 5)
         )
         status_label.bind(
             "<Configure>",
@@ -222,7 +238,7 @@ class App(tk.Tk):
             anchor="e",
         )
         note_label.grid(
-            row=10, column=0, columnspan=2, sticky="ew", pady=(2, 0)
+            row=11, column=0, columnspan=2, sticky="ew", pady=(2, 0)
         )
         note_label.bind(
             "<Configure>",
@@ -501,6 +517,34 @@ class App(tk.Tk):
         self.worker.config["message"] = self.config_data["message"]
         self.controller.command("process")
         self.status.set("ارسال گروهی در صف پردازش قرار گرفت...")
+
+
+    def search_keyword(self):
+        if not self._worker_ready():
+            return
+        if self._collection_pending or getattr(self.worker, "collecting", False):
+            messagebox.showwarning(
+                "عملیات فعال است",
+                "تا پایان عملیات جاری، جستجوی دیگری اجرا نمی‌شود.",
+                parent=self,
+            )
+            return
+        keyword = self.keyword_var.get().strip()
+        if not keyword:
+            messagebox.showwarning(
+                "کلمه کلیدی خالی است",
+                "ابتدا کلمه کلیدی را وارد کنید.",
+                parent=self,
+            )
+            self.keyword_entry.focus_set()
+            return
+        self._save_profile_config()
+        self.ads = []
+        self.worker.ads = []
+        self.listbox.delete(0, tk.END)
+        self._collection_pending = True
+        self.controller.command("keyword_search", keyword)
+        self.status.set(f"جستجوی «{keyword}» در صف اجرا قرار گرفت...")
 
     def open_filter_manager(self):
         repository = FilterRepository(self.config_data["_db_path"])
