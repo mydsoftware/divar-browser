@@ -375,6 +375,14 @@ class BrowserWorker:
                     '[class*="suggest"] a, [class*="suggest"] button',
                     '[class*="autocomplete"] a, [class*="autocomplete"] button'
                 ];
+                const overlayItem = (el) => {
+                    let node = el;
+                    for (let depth = 0; node && depth < 6; depth++, node = node.parentElement) {
+                        const position = getComputedStyle(node).position;
+                        if (position === 'absolute' || position === 'fixed') return true;
+                    }
+                    return false;
+                };
                 const visible = (el) => {
                     const r = el.getBoundingClientRect();
                     const s = getComputedStyle(el);
@@ -388,7 +396,8 @@ class BrowserWorker:
                 )) return true;
                 return Array.from(document.querySelectorAll(
                     'a, button, [role="option"], [role="button"], [tabindex]:not([tabindex="-1"])'
-                )).some(el => visible(el) && (el.innerText || el.getAttribute('aria-label') || '').trim());
+                )).some(el => visible(el) && overlayItem(el) &&
+                    (el.innerText || el.getAttribute('aria-label') || '').trim());
             }""",
             arg=search_box,
             timeout=12000,
@@ -423,21 +432,40 @@ class BrowserWorker:
                 'a, button, [role="option"], [role="button"], '
                 '[tabindex]:not([tabindex="-1"])'
             )
-            for index in range(candidates.count()):
-                item = candidates.nth(index)
+            geometry = candidates.evaluate_all(
+                """elements => elements.map((el, index) => {
+                    const rect = el.getBoundingClientRect();
+                    const style = getComputedStyle(el);
+                    let node = el, overlay = false;
+                    for (let depth = 0; node && depth < 6; depth++, node = node.parentElement) {
+                        const position = getComputedStyle(node).position;
+                        if (position === 'absolute' || position === 'fixed') {
+                            overlay = true;
+                            break;
+                        }
+                    }
+                    return {
+                        index, x: rect.x, y: rect.y, width: rect.width, height: rect.height,
+                        visible: rect.width > 0 && rect.height > 0 &&
+                            style.display !== 'none' && style.visibility !== 'hidden',
+                        disabled: !!el.disabled, overlay
+                    };
+                })"""
+            )
+            for entry in geometry:
                 try:
-                    box = item.bounding_box()
-                    if not item.is_visible() or not item.is_enabled() or not box:
-                        continue
+                    box = entry
                     in_suggestion_area = (
-                        search_box["y"] + search_box["height"] - 4
+                        entry.get("visible") and not entry.get("disabled")
+                        and entry.get("overlay")
+                        and search_box["y"] + search_box["height"] - 4
                         <= box["y"]
                         <= search_box["y"] + search_box["height"] + 420
                         and box["x"] < search_box["x"] + search_box["width"] + 60
                         and box["x"] + box["width"] > search_box["x"] - 60
                     )
                     if in_suggestion_area:
-                        visible.append((box["y"], box["x"], item))
+                        visible.append((box["y"], box["x"], candidates.nth(entry["index"])))
                 except Exception:
                     continue
 
