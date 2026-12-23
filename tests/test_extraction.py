@@ -78,6 +78,8 @@ class DetailExtractionTests(unittest.TestCase):
         self.assertIn("validPhone", DETAIL_PAYLOAD_JS)
         self.assertIn("اطلاعات تماس", CONTACT_BUTTON_CLICK_JS)
         self.assertIn("controls[0].click()", CONTACT_BUTTON_CLICK_JS)
+        self.assertIn("data-myd-contact-scope", CONTACT_BUTTON_CLICK_JS)
+        self.assertIn("scope.querySelectorAll", PHONE_VISIBLE_JS)
         self.assertIn("a[href^=\"tel:\"]", PHONE_VISIBLE_JS)
         self.assertIn("const pattern", PHONE_VISIBLE_JS)
 
