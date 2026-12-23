@@ -102,7 +102,8 @@ DETAIL_PAYLOAD_JS = r"""() => {
   const normalizePhone = (value) => toLatinDigits(value).replace(/[^+\d]/g, '');
   const validPhone = (value) =>
     /^(?:(?:\+98|0098|98)?9\d{9}|0\d{9,10})$/.test(value);
-  const contactScope = document.querySelector('[data-myd-contact-scope="true"]');
+  const contactScope = document.querySelector('[data-myd-contact-scope="true"]') ||
+    Array.from(document.querySelectorAll('[role="dialog"], dialog')).find(isVisible);
   const phoneCandidates = new Set();
   if (contactScope) {
     for (const node of contactScope.querySelectorAll('a[href^="tel:"]')) {
@@ -319,7 +320,8 @@ PHONE_VISIBLE_JS = r"""() => {
     String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10)).replace(/[^+\d]/g, '');
   const valid = (value) =>
     /^(?:(?:\+98|0098|98)?9\d{9}|0\d{9,10})$/.test(value);
-  const scope = document.querySelector('[data-myd-contact-scope="true"]');
+  const scope = document.querySelector('[data-myd-contact-scope="true"]') ||
+    Array.from(document.querySelectorAll('[role="dialog"], dialog')).find(visible);
   if (!scope) return false;
   for (const link of scope.querySelectorAll('a[href^="tel:"]')) {
     if (visible(link) && valid(digits(link.getAttribute('href').slice(4)))) return true;
