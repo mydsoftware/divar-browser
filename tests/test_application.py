@@ -60,5 +60,25 @@ class ApplicationControllerTests(unittest.TestCase):
         self.assertFalse(manager.is_running)
 
 
+class KeywordSearchDialogContractTests(unittest.TestCase):
+    def test_keyword_dialog_uses_only_keyword_as_user_input(self):
+        import ast
+        from pathlib import Path
+
+        source = Path("ui/app.py").read_text(encoding="utf-8")
+        module = ast.parse(source)
+        method = next(
+            node for node in ast.walk(module)
+            if isinstance(node, ast.FunctionDef) and node.name == "open_keyword_dialog"
+        )
+        method_source = ast.get_source_segment(source, method)
+        self.assertIn('"keyword": keyword_var.get()', method_source)
+        self.assertIn('"target_count": self.config_data.get("max_ads_per_run", 10)', method_source)
+        self.assertIn('"message": self.config_data.get("message", "سلام")', method_source)
+        self.assertNotIn("count_var", method_source)
+        self.assertNotIn("message_box", method_source)
+        self.assertIn('self.controller.command("keyword_search", request)', method_source)
+
+
 if __name__ == "__main__":
     unittest.main()
