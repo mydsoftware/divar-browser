@@ -136,6 +136,13 @@ class BrowserWorker:
                                 self.process_one(cmd[1])
                             finally:
                                 self.processing = False
+                    elif cmd[0] == "process_urls":
+                        if not self.processing:
+                            self.processing = True
+                            try:
+                                self.process_urls(cmd[1])
+                            finally:
+                                self.processing = False
                     elif cmd[0] == "stop":
                         self.stop_event.set()
         except Exception as exc:
