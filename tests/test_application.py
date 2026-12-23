@@ -80,5 +80,23 @@ class KeywordSearchDialogContractTests(unittest.TestCase):
         self.assertIn('self.controller.command("keyword_search", request)', method_source)
 
 
+class KeywordSearchSubmitContractTests(unittest.TestCase):
+    def test_keyword_search_submits_with_enter_without_autocomplete_click(self):
+        import ast
+        from pathlib import Path
+
+        source = Path("browser/worker.py").read_text(encoding="utf-8")
+        module = ast.parse(source)
+        method = next(
+            node for node in ast.walk(module)
+            if isinstance(node, ast.FunctionDef) and node.name == "search_by_keyword"
+        )
+        method_source = ast.get_source_segment(source, method)
+        self.assertIn('visible[0].fill(spec["keyword"], timeout=10000)', method_source)
+        self.assertIn('visible[0].press("Enter", timeout=10000)', method_source)
+        self.assertNotIn("_click_first_search_suggestion", source)
+        self.assertNotIn("اولین پیشنهاد", method_source)
+
+
 if __name__ == "__main__":
     unittest.main()
