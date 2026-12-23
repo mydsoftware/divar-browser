@@ -102,20 +102,24 @@ DETAIL_PAYLOAD_JS = r"""() => {
   const normalizePhone = (value) => toLatinDigits(value).replace(/[^+\d]/g, '');
   const validPhone = (value) =>
     /^(?:(?:\+98|0098|98)?9\d{9}|0\d{9,10})$/.test(value);
-  const phoneCandidates = new Set(
-    Array.from(document.querySelectorAll('a[href^="tel:"]'))
-      .filter(isVisible)
-      .map((node) => normalizePhone(node.getAttribute('href').slice(4)))
-      .filter(validPhone)
-  );
-  const phonePattern = /(?:(?:\+?98|0098)[\s-]*)?0?9(?:[\s-]*[۰-۹٠-٩\d]){9}|0[۰-۹٠-٩\d]{2,3}(?:[\s-]*[۰-۹٠-٩\d]){7,8}/g;
-  for (const node of document.querySelectorAll('button, [role="button"], span, div')) {
-    if (!isVisible(node)) continue;
-    const value = node.innerText || '';
-    if (!value || value.length > 40) continue;
-    for (const match of value.matchAll(phonePattern)) {
-      const normalized = normalizePhone(match[0]);
-      if (validPhone(normalized)) phoneCandidates.add(normalized);
+  const contactScope = document.querySelector('[data-myd-contact-scope="true"]');
+  const phoneCandidates = new Set();
+  if (contactScope) {
+    for (const node of contactScope.querySelectorAll('a[href^="tel:"]')) {
+      if (isVisible(node)) {
+        const normalized = normalizePhone(node.getAttribute('href').slice(4));
+        if (validPhone(normalized)) phoneCandidates.add(normalized);
+      }
+    }
+    const phonePattern = /(?:(?:\+?98|0098)[\s-]*)?0?9(?:[\s-]*[۰-۹٠-٩\d]){9}|0[۰-۹٠-٩\d]{2,3}(?:[\s-]*[۰-۹٠-٩\d]){7,8}/g;
+    for (const node of contactScope.querySelectorAll('button, [role="button"], span, div')) {
+      if (!isVisible(node)) continue;
+      const value = node.innerText || '';
+      if (!value || value.length > 40) continue;
+      for (const match of value.matchAll(phonePattern)) {
+        const normalized = normalizePhone(match[0]);
+        if (validPhone(normalized)) phoneCandidates.add(normalized);
+      }
     }
   }
   const visiblePhone = phoneCandidates.size === 1 ? [...phoneCandidates][0] : '';
@@ -283,10 +287,23 @@ CONTACT_BUTTON_CLICK_JS = r"""() => {
       normalize(el.getAttribute('title')) === 'اطلاعات تماس');
   if (controls.length === 0) return {status: 'not_found'};
   if (controls.length > 1) return {status: 'ambiguous'};
-  if (controls[0].disabled || controls[0].getAttribute('aria-disabled') === 'true') {
+  const control = controls[0];
+  if (control.disabled || control.getAttribute('aria-disabled') === 'true') {
     return {status: 'disabled'};
   }
-  controls[0].click();
+  // Restrict extraction to the contact control's own nearby container so a
+  // signed-in user's phone elsewhere in the page can never be mistaken for the seller's.
+  let scope = control;
+  for (let depth = 0; depth < 5; depth++) {
+    const parent = scope.parentElement;
+    if (!parent || parent === document.body) break;
+    const text = normalize(parent.innerText);
+    if (text.length > 600) break;
+    scope = parent;
+    if (scope.matches('section, article, [role="region"]')) break;
+  }
+  scope.setAttribute('data-myd-contact-scope', 'true');
+  control.click();
   return {status: 'clicked'};
 }""";
 
@@ -302,11 +319,13 @@ PHONE_VISIBLE_JS = r"""() => {
     String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10)).replace(/[^+\d]/g, '');
   const valid = (value) =>
     /^(?:(?:\+98|0098|98)?9\d{9}|0\d{9,10})$/.test(value);
-  for (const link of document.querySelectorAll('a[href^="tel:"]')) {
+  const scope = document.querySelector('[data-myd-contact-scope="true"]');
+  if (!scope) return false;
+  for (const link of scope.querySelectorAll('a[href^="tel:"]')) {
     if (visible(link) && valid(digits(link.getAttribute('href').slice(4)))) return true;
   }
   const pattern = /(?:(?:\+?98|0098)[\s-]*)?0?9(?:[\s-]*[۰-۹٠-٩\d]){9}|0[۰-۹٠-٩\d]{2,3}(?:[\s-]*[۰-۹٠-٩\d]){7,8}/g;
-  for (const node of document.querySelectorAll('button, [role="button"], span, div')) {
+  for (const node of scope.querySelectorAll('button, [role="button"], span, div')) {
     if (!visible(node)) continue;
     const value = node.innerText || '';
     if (!value || value.length > 40) continue;
