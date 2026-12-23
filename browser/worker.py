@@ -319,8 +319,8 @@ class BrowserWorker:
         return f"https://divar.ir/s/{parts[1]}"
 
     def search_by_keyword(self, request):
-        self.active_keyword = str(request.get("keyword") or "").strip()
         """Search in the already-open city listing by pressing Enter, then extract."""
+        self.active_keyword = str(request.get("keyword") or "").strip()
         from extraction.search import normalize_keyword_request
 
         try:
@@ -495,11 +495,10 @@ class BrowserWorker:
                                 "detail_progress",
                                 f"{index}/{total}: جزئیات JSONL ذخیره شد؛ خروجی Excel ناموفق بود: {export_exc}",
                             )
-                    self.emit(
-                        "detail_progress",
-                        f"{index}/{total}: جزئیات ذخیره شد."
-                        + (" و Excel به‌روزرسانی شد." if excel_saved else ""),
-                    )
+                    if excel_saved:
+                        self.emit("detail_progress", f"{index}/{total}: جزئیات و فایل Excel ذخیره شد.")
+                    elif not excel_path:
+                        self.emit("detail_progress", f"{index}/{total}: جزئیات JSONL ذخیره شد.")
                 except PlaywrightTimeoutError:
                     errors += 1
                     self.emit("detail_progress", f"{index}/{total}: مهلت بارگذاری تمام شد؛ این آگهی رد شد.")
