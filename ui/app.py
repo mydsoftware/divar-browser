@@ -16,6 +16,7 @@ from filters import FilterRepository, normalize_filter_spec
 from filters.ui import FilterManagerDialog
 from messaging.consent import create_authorized_from_extracted
 from profiles import ProfileStore
+from extraction.excel_export import export_records
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -539,6 +540,35 @@ class App(tk.Tk):
                 f"پردازش چت {len(selected_urls)} آگهیِ دارای جزئیات در صف قرار گرفت."
             )
 
+        def export_keyword_results():
+            if not records:
+                messagebox.showwarning("خروجی Excel", "هیچ جزئیات ذخیره‌شده‌ای برای خروجی وجود ندارد.", parent=dialog)
+                return
+            output_path = self.config_data.get("_excel_export_file")
+            if not output_path:
+                messagebox.showerror("خروجی Excel", "مسیر خروجی پروفایل فعال مشخص نیست.", parent=dialog)
+                return
+            try:
+                result = export_records(
+                    records,
+                    output_path,
+                    profile_id=self.config_data.get("_profile_id", self.active_profile_id),
+                    profile_name=self.config_data.get("_profile_name", ""),
+                    keyword=self._active_keyword,
+                )
+            except Exception as exc:
+                messagebox.showerror("خطای خروجی Excel", str(exc), parent=dialog)
+                return
+            messagebox.showinfo(
+                "خروجی Excel ذخیره شد",
+                f"فایل پروفایل «{self.config_data.get('_profile_name', '')}» به‌روزرسانی شد.\\n"
+                f"رکورد جدید: {result['added']}\\n"
+                f"رکورد به‌روزشده: {result['updated']}\\n"
+                f"مجموع آگهی‌ها: {result['total']}\\n\\n{result['path']}",
+                parent=dialog,
+            )
+
+        ttk.Button(actions, text="ذخیره در Excel", command=export_keyword_results).pack(side="left", padx=4)
         ttk.Button(actions, text="ارسال در چت آگهی انتخاب‌شده", command=send_selected_result).pack(side="left", padx=4)
         ttk.Button(actions, text="ارسال گروهی", command=send_all_results).pack(side="left", padx=4)
         ttk.Button(actions, text="بستن", command=dialog.destroy).pack(side="left", padx=4)
