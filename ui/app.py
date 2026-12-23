@@ -271,7 +271,7 @@ class App(tk.Tk):
         self.workspace.pack(fill="both", expand=True)
 
     def open_keyword_dialog(self):
-        """Show a compact, responsive dialog whose only user input is the keyword."""
+        """Show a compact, responsive dialog for keyword and requested ad count."""
         from extraction.search import normalize_keyword_request
 
         dialog = tk.Toplevel(self)
@@ -297,9 +297,7 @@ class App(tk.Tk):
             frame, text="چند آگهی استخراج شود؟",
             justify="right", anchor="e",
         ).grid(row=2, column=0, sticky="ew", pady=(0, 5))
-        count_var = tk.StringVar(
-            value=str(self.config_data.get("max_ads_per_run", 30))
-        )
+        count_var = tk.StringVar(value="30")
         count_entry = ttk.Entry(frame, textvariable=count_var, justify="center")
         count_entry.grid(row=3, column=0, sticky="ew", pady=(0, 12))
 
