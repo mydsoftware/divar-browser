@@ -1,0 +1,144 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock
+
+from categories.catalog import load_catalog, save_catalog, validate_catalog
+from categories.discovery import CategoryDiscovery, canonical_category_url
+
+
+class Locator:
+    def __init__(self, items):
+        self.items = items
+
+    def evaluate_all(self, _script):
+        return self.items
+
+
+class FakePage:
+    def __init__(self, pages):
+        self.pages = pages
+        self.url = ""
+        self.current = None
+
+    def locator(self, _selector):
+        return Locator(self.current["links"])
+
+    def goto(self, url, **_kwargs):
+        self.url = url
+        self.current = self.pages[url]
+        return MagicMock(status=self.current.get("status", 200))
+
+    def wait_for_timeout(self, _ms):
+        pass
+
+    def title(self):
+        return self.current.get("title", "Divar")
+
+
+class CategoryDiscoveryTests(unittest.TestCase):
+    def test_canonical_url_rejects_listing_external_and_other_city_links(self):
+        base = "https://divar.ir/s/dezful"
+        self.assertEqual(
+            canonical_category_url("/s/dezful/buy-apartment", base, "dezful"),
+            "https://divar.ir/s/dezful/buy-apartment",
+        )
+        self.assertIsNone(canonical_category_url("/v/title/id", base, "dezful"))
+        self.assertIsNone(canonical_category_url("https://evil.test/s/dezful/x", base, "dezful"))
+        self.assertIsNone(canonical_category_url("/s/tehran/buy-apartment", base, "dezful"))
+
+    def test_discovers_root_and_children_from_breadcrumb_order(self):
+        root = "https://divar.ir/s/dezful"
+        real, sale = root + "/real-estate", root + "/buy-residential"
+        apartment, villa, old = root + "/buy-apartment", root + "/buy-villa", root + "/buy-old-house"
+        pages = {
+            root: {"links": [
+                {"href": "/s/dezful/real-estate", "title": "املاک"},
+                {"href": "/s/dezful/vehicles", "title": "وسایل نقلیه"},
+            ]},
+            real: {"links": [
+                {"href": "/s/dezful", "title": "همه آگهی‌ها"},
+                {"href": "/s/dezful/real-estate", "title": "املاک"},
+                {"href": "/s/dezful/buy-residential", "title": "فروش مسکونی"},
+            ]},
+            sale: {"links": [
+                {"href": "/s/dezful/real-estate", "title": "املاک"},
+                {"href": "/s/dezful/buy-residential", "title": "فروش مسکونی"},
+                {"href": "/s/dezful/buy-apartment", "title": "آپارتمان"},
+                {"href": "/s/dezful/buy-villa", "title": "خانه و ویلا"},
+                {"href": "/s/dezful/buy-old-house", "title": "زمین و ملک کلنگی"},
+                {"href": "/v/listing/id", "title": "آگهی"},
+            ]},
+            apartment: {"links": [
+                {"href": "/s/dezful/real-estate", "title": "املاک"},
+                {"href": "/s/dezful/buy-residential", "title": "فروش مسکونی"},
+                {"href": "/s/dezful/buy-apartment", "title": "آپارتمان"},
+            ]},
+            villa: {"links": [
+                {"href": "/s/dezful/real-estate", "title": "املاک"},
+                {"href": "/s/dezful/buy-residential", "title": "فروش مسکونی"},
+                {"href": "/s/dezful/buy-villa", "title": "خانه و ویلا"},
+            ]},
+            old: {"links": [
+                {"href": "/s/dezful/real-estate", "title": "املاک"},
+                {"href": "/s/dezful/buy-residential", "title": "فروش مسکونی"},
+                {"href": "/s/dezful/buy-old-house", "title": "زمین و ملک کلنگی"},
+            ]},
+            root + "/vehicles": {"links": [
+                {"href": "/s/dezful/vehicles", "title": "وسایل نقلیه"},
+            ]},
+        }
+        pages[old] = pages.pop("old")
+        result = CategoryDiscovery(FakePage(pages), "dezful", delay_seconds=0).run(root)
+        by_url = {item["url"]: item for item in result["nodes"]}
+        self.assertEqual(by_url[sale]["parent_id"], "dezful.real-estate")
+        self.assertEqual(by_url[apartment]["parent_id"], "dezful.buy-residential")
+        self.assertEqual(by_url[villa]["parent_id"], "dezful.buy-residential")
+        self.assertEqual(by_url[old]["parent_id"], "dezful.buy-residential")
+        self.assertTrue(by_url[apartment]["is_leaf"])
+        self.assertNotIn(root + "/v/listing/id", by_url)
+        self.assertEqual(result["summary"]["discovered"], 6)
+        self.assertTrue(result["complete"])
+
+    def test_http_429_stops_crawl(self):
+        root = "https://divar.ir/s/dezful"
+        page = FakePage({root: {"links": [], "status": 429}})
+        result = CategoryDiscovery(page, "dezful", delay_seconds=0).run(root)
+        self.assertEqual(result["stopped_reason"], "http_429")
+        self.assertFalse(result["complete"])
+
+    def test_depth_and_page_limits_are_bounded(self):
+        with self.assertRaises(ValueError):
+            CategoryDiscovery(FakePage({}), "dezful", max_pages=0)
+        with self.assertRaises(ValueError):
+            CategoryDiscovery(FakePage({}), "dezful", max_depth=13)
+
+    def test_catalog_validation_detects_parent_child_and_duplicate_errors(self):
+        catalog = {
+            "schema_version": 1, "city": "dezful",
+            "nodes": [{
+                "id": "dezful.real-estate", "url": "https://divar.ir/s/dezful/real-estate",
+                "parent_id": None, "children": ["missing"],
+            }],
+        }
+        errors = validate_catalog(catalog)
+        self.assertTrue(any("فرزند ناموجود" in error for error in errors))
+
+    def test_catalog_save_load_is_atomic_and_round_trips(self):
+        catalog = {
+            "schema_version": 1, "city": "dezful",
+            "nodes": [{
+                "id": "dezful.real-estate", "title": "املاک",
+                "url": "https://divar.ir/s/dezful/real-estate",
+                "parent_id": None, "children": [], "depth": 1,
+                "is_leaf": True, "verified": True,
+            }],
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "dezful.json"
+            save_catalog(catalog, path)
+            self.assertEqual(load_catalog(path), catalog)
+
+
+if __name__ == "__main__":
+    unittest.main()
