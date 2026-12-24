@@ -163,8 +163,10 @@ python -m categories.discover --city dezful --profile-dir .\\chrome_profile --ou
 برای اجرای محدودتر:
 
 ```powershell
-python -m categories.discover --city dezful --max-pages 100 --max-depth 5 --delay 1.5
+python -m categories.discover --city dezful --max-pages 100 --max-depth 8 --delay 1.5
 ```
+
+صفحه اصلی شهر ممکن است دسته‌های ناوبری را با تأخیر و بارگذاری تنبل (Lazy Load) وارد DOM کند. خزنده در صفحه اصلی چند snapshot از لینک‌های دسته‌بندی می‌گیرد و تا پایدار شدن فهرست، پیمایش کنترل‌شده انجام می‌دهد. در خروجی، مقدار `summary.root_categories` تعداد دسته‌های ریشه کشف‌شده را نشان می‌دهد. پیش‌فرض عمق پیمایش ۸ است؛ برای عمق بیشتر می‌توان `--max-depth` را صریحاً افزایش داد (حداکثر ۱۲).
 
 پارامتر `--profile-dir` باید به پروفایل Chrome موجود و قابل استفاده اشاره کند. در صورت نیاز با Chrome بازشده وارد دیوار شوید؛ ابزار از CAPTCHA یا کنترل دسترسی عبور نمی‌کند. پاسخ HTTP 429 موجب توقف فوری خزیدن می‌شود.
 
