@@ -275,10 +275,15 @@ class CategoryDiscovery:
         if parsed.hostname != DIVAR_HOST or parsed.path.rstrip("/") != f"/s/{self.city}":
             raise ValueError("آدرس شروع باید صفحه اصلی شهر به‌شکل /s/{city} باشد.")
         self._visit(start_url, None, 0)
-        # Report truncation only after all reachable sibling branches have
-        # been explored. Real stop conditions (429, page limit, access control)
-        # retain precedence over this non-fatal per-branch depth boundary.
-        if self.depth_limited and self.stopped_reason is None:
+        # A depth boundary is unresolved only while a discovered node remains
+        # unvisited at that boundary. A node may first be encountered through
+        # a deep path and later be verified through a shallower path; historical
+        # depth-limit encounters must not leave a stale max_depth result.
+        unresolved_depth_nodes = any(
+            item["status"] == "depth_limit" and not item["verified"]
+            for item in self.nodes.values()
+        )
+        if unresolved_depth_nodes and self.stopped_reason is None:
             self.stopped_reason = "max_depth"
         nodes = sorted(self.nodes.values(), key=lambda item: (item["depth"], item["url"]))
         return {
