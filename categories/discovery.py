@@ -133,6 +133,7 @@ class CategoryDiscovery:
         self.nodes: dict[str, dict] = {}
         self.failures: list[dict] = []
         self.rate_limited = False
+        self.depth_limited = False
         self.stopped_reason: str | None = None
         if hasattr(self.page, "on"):
             self.page.on("response", self._on_response)
@@ -180,7 +181,8 @@ class CategoryDiscovery:
             self.stopped_reason = "max_pages"
             return
         if depth > self.max_depth:
-            self.stopped_reason = "max_depth"
+            # Depth is a per-branch boundary, not a global crawl stop.
+            self.depth_limited = True
             return
 
         self.visited.add(url)
@@ -259,7 +261,7 @@ class CategoryDiscovery:
                     self._visit(child["url"], child_parent, child_depth, child["title"])
                 else:
                     child_node["status"] = "depth_limit"
-                    self.stopped_reason = self.stopped_reason or "max_depth"
+                    self.depth_limited = True
                 if self.delay_seconds and not self.stopped_reason and not self.rate_limited:
                     self.page.wait_for_timeout(int(self.delay_seconds * 1000))
         except Exception as exc:
@@ -273,6 +275,11 @@ class CategoryDiscovery:
         if parsed.hostname != DIVAR_HOST or parsed.path.rstrip("/") != f"/s/{self.city}":
             raise ValueError("آدرس شروع باید صفحه اصلی شهر به‌شکل /s/{city} باشد.")
         self._visit(start_url, None, 0)
+        # Report truncation only after all reachable sibling branches have
+        # been explored. Real stop conditions (429, page limit, access control)
+        # retain precedence over this non-fatal per-branch depth boundary.
+        if self.depth_limited and self.stopped_reason is None:
+            self.stopped_reason = "max_depth"
         nodes = sorted(self.nodes.values(), key=lambda item: (item["depth"], item["url"]))
         return {
             "schema_version": 1, "source": "divar_visible_navigation",
