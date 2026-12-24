@@ -219,7 +219,9 @@ class CategoryDiscovery:
                 self.failures.append({"url": url, "reason": blocked})
                 return
 
-            links = _category_links_from_page(\n                self.page, self.city, settle_dynamic_navigation=is_city_landing\n            )
+            links = _category_links_from_page(
+                self.page, self.city, settle_dynamic_navigation=is_city_landing
+            )
             current = canonical_category_url(self.page.url, self.page.url, self.city)
             navigation_verified = current is None
             if current:
