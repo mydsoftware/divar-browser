@@ -32,25 +32,63 @@ def canonical_category_url(href: str, base_url: str, city: str) -> str | None:
     return urlunsplit(("https", DIVAR_HOST, "/" + "/".join(parts), "", ""))
 
 
-def _category_links_from_page(page, city: str) -> list[dict]:
-    """Read category links nested in role=button list items, preserving DOM order."""
-    raw = page.locator(CATEGORY_SELECTOR).evaluate_all(
-        """els => els.map(a => ({
-            href: a.getAttribute('href'),
-            title: (a.innerText || a.getAttribute('aria-label') || '').trim(),
-            itemText: (a.closest('li[role="button"]')?.innerText || '').trim()
-        }))"""
-    )
-    links, seen = [], set()
-    for item in raw or []:
-        href = canonical_category_url(item.get("href"), page.url, city)
-        if not href or href in seen:
-            continue
-        title = " ".join((item.get("title") or item.get("itemText") or "").split())
-        if not title:
-            continue
-        seen.add(href)
-        links.append({"url": href, "title": title})
+def _category_links_from_page(
+    page, city: str, *, settle_dynamic_navigation: bool = False
+) -> list[dict]:
+    """Collect visible category links, optionally waiting for lazy root navigation.
+
+    Divar's city landing page can populate category controls after
+    domcontentloaded. Repeated snapshots prevent an early, partial DOM read from
+    being mistaken for the complete root list. Newly seen links retain DOM order.
+    """
+    links: list[dict] = []
+    seen: set[str] = set()
+    previous_count = -1
+    stable_rounds = 0
+    rounds = 8 if settle_dynamic_navigation else 1
+
+    for attempt in range(rounds):
+        raw = page.locator(CATEGORY_SELECTOR).evaluate_all(
+            """els => els.map(a => ({
+                href: a.getAttribute('href'),
+                title: (a.innerText || a.getAttribute('aria-label') || '').trim(),
+                itemText: (a.closest('li[role="button"]')?.innerText || '').trim()
+            }))"""
+        )
+        for item in raw or []:
+            href = canonical_category_url(item.get("href"), page.url, city)
+            if not href or href in seen:
+                continue
+            title = " ".join(
+                (item.get("title") or item.get("itemText") or "").split()
+            )
+            if not title:
+                continue
+            seen.add(href)
+            links.append({"url": href, "title": title})
+
+        if not settle_dynamic_navigation:
+            break
+        if len(links) == previous_count:
+            stable_rounds += 1
+        else:
+            stable_rounds = 0
+        previous_count = len(links)
+        # Require at least three snapshots and two consecutive stable rounds.
+        if attempt >= 2 and stable_rounds >= 2:
+            break
+        try:
+            page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+            page.wait_for_timeout(300)
+        except Exception:
+            # Unit-test doubles and restricted pages may not expose evaluate().
+            page.wait_for_timeout(300)
+
+    if settle_dynamic_navigation:
+        try:
+            page.evaluate("window.scrollTo(0, 0)")
+        except Exception:
+            pass
     return links
 
 
@@ -181,7 +219,7 @@ class CategoryDiscovery:
                 self.failures.append({"url": url, "reason": blocked})
                 return
 
-            links = _category_links_from_page(self.page, self.city)
+            links = _category_links_from_page(\n                self.page, self.city, settle_dynamic_navigation=is_city_landing\n            )
             current = canonical_category_url(self.page.url, self.page.url, self.city)
             navigation_verified = current is None
             if current:
