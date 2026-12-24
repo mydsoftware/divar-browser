@@ -24,7 +24,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", default=str(ROOT / "categories/catalogs/dezful.json"),
                         help="مسیر فایل JSON خروجی")
     parser.add_argument("--max-pages", type=int, default=500)
-    parser.add_argument("--max-depth", type=int, default=6)
+    parser.add_argument("--max-depth", type=int, default=8)
     parser.add_argument("--delay", type=float, default=1.0,
                         help="فاصله حداقلی بین صفحات بر حسب ثانیه")
     parser.add_argument("--headless", action="store_true")
