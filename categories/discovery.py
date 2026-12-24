@@ -221,8 +221,11 @@ class CategoryDiscovery:
                 self.failures.append({"url": url, "reason": blocked})
                 return
 
+            # Breadcrumbs and child navigation can hydrate after the initial
+            # document load on category pages too. Wait for stable navigation
+            # on every page, not only the city landing page.
             links = _category_links_from_page(
-                self.page, self.city, settle_dynamic_navigation=is_city_landing
+                self.page, self.city, settle_dynamic_navigation=True
             )
             current = canonical_category_url(self.page.url, self.page.url, self.city)
             navigation_verified = current is None
