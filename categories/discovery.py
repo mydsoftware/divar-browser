@@ -96,6 +96,19 @@ class CategoryDiscovery:
         self.failures: list[dict] = []
         self.rate_limited = False
         self.stopped_reason: str | None = None
+        if hasattr(self.page, "on"):
+            self.page.on("response", self._on_response)
+
+    def _on_response(self, response):
+        """Stop discovery on any Divar HTTP 429, including background requests."""
+        try:
+            response_url = urlsplit(str(getattr(response, "url", "")))
+            status = getattr(response, "status", None)
+            if status == 429 and (response_url.hostname or "").lower() == DIVAR_HOST:
+                self.rate_limited = True
+                self.stopped_reason = "http_429"
+        except Exception:
+            return
 
     def _node_id(self, url: str) -> str:
         parts = [part for part in urlsplit(url).path.split("/") if part]
@@ -152,6 +165,11 @@ class CategoryDiscovery:
             if status is not None and int(status) >= 400:
                 raise CategoryDiscoveryError(f"HTTP {status}")
             self.page.wait_for_timeout(350)
+            if self.rate_limited:
+                self.stopped_reason = "http_429"
+                if node:
+                    node["status"] = "rate_limited"
+                return
             blocked = _page_is_blocked(self.page)
             if blocked:
                 self.stopped_reason = "access_control"
