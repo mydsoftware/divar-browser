@@ -117,6 +117,44 @@ class CategoryDiscoveryTests(unittest.TestCase):
         )
         self.assertIsNone(vehicles["parent_id"])
 
+    def test_depth_limit_is_cleared_when_node_is_verified_via_shallower_path(self):
+        root = "https://divar.ir/s/dezful"
+        deep_root = root + "/deep-root"
+        shallow_root = root + "/shallow-root"
+        chain = [root + f"/deep-{i}" for i in range(1, 8)]
+        shared = root + "/shared-leaf"
+        pages = {
+            root: {"links": [
+                {"href": "/s/dezful/deep-root", "title": "شاخه عمیق"},
+                {"href": "/s/dezful/shallow-root", "title": "شاخه کم‌عمق"},
+            ]},
+            deep_root: {"links": [
+                {"href": "/s/dezful/deep-root", "title": "شاخه عمیق"},
+                {"href": "/s/dezful/deep-1", "title": "عمق ۲"},
+            ]},
+        }
+        for index, url in enumerate(chain):
+            next_url = chain[index + 1] if index + 1 < len(chain) else shared
+            pages[url] = {"links": [
+                {"href": url.replace("https://divar.ir", ""), "title": f"عمق {index + 2}"},
+                {"href": next_url.replace("https://divar.ir", ""), "title": "گره مشترک"},
+            ]}
+        pages[shallow_root] = {"links": [
+            {"href": "/s/dezful/shallow-root", "title": "شاخه کم‌عمق"},
+            {"href": "/s/dezful/shared-leaf", "title": "گره مشترک"},
+        ]}
+        pages[shared] = {"links": [
+            {"href": "/s/dezful/shared-leaf", "title": "گره مشترک"},
+        ]}
+
+        result = CategoryDiscovery(
+            FakePage(pages), "dezful", max_depth=8, delay_seconds=0
+        ).run(root)
+        shared_node = next(item for item in result["nodes"] if item["url"] == shared)
+        self.assertTrue(shared_node["verified"])
+        self.assertNotEqual(shared_node["status"], "depth_limit")
+        self.assertIsNone(result["stopped_reason"])
+
     def test_depth_limit_truncates_only_branch_and_continues_siblings(self):
         root = "https://divar.ir/s/dezful"
         first = root + "/first"
