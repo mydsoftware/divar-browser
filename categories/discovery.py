@@ -276,6 +276,7 @@ class CategoryDiscovery:
                        "delay_seconds": self.delay_seconds},
             "summary": {
                 "discovered": len(nodes),
+                "root_categories": sum(1 for item in nodes if item["parent_id"] is None),
                 "verified": sum(1 for item in nodes if item["verified"]),
                 "leaves": sum(1 for item in nodes if item["is_leaf"] is True),
                 "failed": len(self.failures), "visited_pages": len(self.visited),
