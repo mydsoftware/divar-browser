@@ -12,8 +12,10 @@ from core.controller import ApplicationController
 from core.ads import parse_collection_limit, responsive_column_count
 from core.settings import DEFAULT_CONFIG
 from categories import list_categories, list_subcategories, get_fields, normalize_filter_values
+from categories.explorer import catalog_path_for_city, city_from_divar_url
 from filters import FilterRepository, normalize_filter_spec
 from filters.ui import FilterManagerDialog
+from ui.category_explorer import CategoryExplorerDialog
 from messaging.consent import create_authorized_from_extracted
 from profiles import ProfileStore
 from extraction.excel_export import export_records
@@ -137,6 +139,10 @@ class App(tk.Tk):
             category_frame, text="مدیریت فیلترهای ذخیره‌شده",
             command=self.open_filter_manager,
         ).grid(row=3, column=0, columnspan=2, sticky="e", pady=(6, 0))
+        ttk.Button(
+            category_frame, text="مرور درخت دسته‌بندی‌ها",
+            command=self.open_category_explorer,
+        ).grid(row=4, column=0, columnspan=2, sticky="e", pady=(5, 0))
         self.refresh_category_controls()
 
         ttk.Label(root, text="متن پیام").grid(
@@ -852,6 +858,42 @@ class App(tk.Tk):
         self.worker.config["message"] = self.config_data["message"]
         self.controller.command("process")
         self.status.set("ارسال گروهی در صف پردازش قرار گرفت...")
+
+    def open_category_explorer(self):
+        """Open the discovered catalog matching the city in the current group URL."""
+        city = city_from_divar_url(self.group.get())
+        if not city:
+            messagebox.showerror(
+                "شهر نامشخص",
+                "ابتدا یک لینک معتبر شهر یا دسته دیوار در کادر لینک گروه وارد کنید.",
+                parent=self,
+            )
+            return
+
+        catalog_path = catalog_path_for_city(ROOT, city)
+        if not catalog_path.is_file():
+            messagebox.showwarning(
+                "کاتالوگ پیدا نشد",
+                f"فایل کاتالوگ این شهر وجود ندارد:\n{catalog_path}\n\n"
+                "فایل JSON خروجی کشف دسته‌بندی را در این مسیر قرار دهید.",
+                parent=self,
+            )
+            return
+
+        def apply_category(url, node):
+            self.group.set(url)
+            self.config_data["group_url"] = url
+            self._save_profile_config()
+            self.status.set(f"دسته «{node.get('title', node['id'])}» انتخاب شد.")
+
+        try:
+            CategoryExplorerDialog(self, catalog_path, apply_category)
+        except (OSError, ValueError, KeyError) as exc:
+            messagebox.showerror(
+                "بارگذاری کاتالوگ",
+                f"کاتالوگ دسته‌بندی قابل بارگذاری نیست:\n{exc}",
+                parent=self,
+            )
 
     def open_filter_manager(self):
         repository = FilterRepository(self.config_data["_db_path"])
