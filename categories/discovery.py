@@ -158,8 +158,8 @@ class CategoryDiscovery:
         if existing:
             if existing["url"] != url:
                 raise CategoryDiscoveryError(f"شناسه تکراری دسته: {node_id}")
-            if existing["parent_id"] is None and parent_id is not None:
-                existing["parent_id"] = parent_id
+            # A node first discovered on the city landing page is a root.
+            # Recursive visits must never re-parent an established root.
             return existing
         node = {
             "id": node_id, "title": title, "city": self.city, "url": url,
@@ -239,6 +239,13 @@ class CategoryDiscovery:
                 node["verified"] = navigation_verified
                 node["status"] = "verified" if navigation_verified else "unverified_navigation"
                 node["is_leaf"] = (not bool(children)) if navigation_verified else None
+
+            # Register every root before descending into any root. Otherwise
+            # the first recursive branch can encounter another root and record
+            # it as a child before the landing-page loop reaches it.
+            if is_city_landing:
+                for child in children:
+                    self._record_node(child["title"], child["url"], None, 1)
 
             for child in children:
                 if self.stopped_reason or self.rate_limited:
