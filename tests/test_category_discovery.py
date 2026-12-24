@@ -117,6 +117,36 @@ class CategoryDiscoveryTests(unittest.TestCase):
         )
         self.assertIsNone(vehicles["parent_id"])
 
+    def test_depth_limit_truncates_only_branch_and_continues_siblings(self):
+        root = "https://divar.ir/s/dezful"
+        first = root + "/first"
+        deep = root + "/first-child"
+        second = root + "/second"
+        pages = {
+            root: {"links": [
+                {"href": "/s/dezful/first", "title": "اول"},
+                {"href": "/s/dezful/second", "title": "دوم"},
+            ]},
+            first: {"links": [
+                {"href": "/s/dezful/first", "title": "اول"},
+                {"href": "/s/dezful/first-child", "title": "فرزند عمیق"},
+            ]},
+            second: {"links": [
+                {"href": "/s/dezful/second", "title": "دوم"},
+            ]},
+        }
+        result = CategoryDiscovery(
+            FakePage(pages), "dezful", max_depth=1, delay_seconds=0
+        ).run(root)
+        by_url = {item["url"]: item for item in result["nodes"]}
+        self.assertEqual(result["stopped_reason"], "max_depth")
+        self.assertEqual(by_url[deep]["status"], "depth_limit")
+        self.assertTrue(by_url[first]["verified"])
+        self.assertTrue(by_url[second]["verified"])
+        self.assertEqual(result["summary"]["root_categories"], 2)
+        self.assertEqual(result["summary"]["verified"], 2)
+        self.assertFalse(result["complete"])
+
     def test_canonical_url_rejects_listing_external_and_other_city_links(self):
         base = "https://divar.ir/s/dezful"
         self.assertEqual(
