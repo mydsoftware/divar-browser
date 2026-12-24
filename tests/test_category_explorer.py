@@ -46,6 +46,10 @@ def sample_catalog():
 
 
 class CategoryExplorerHelperTests(unittest.TestCase):
+    def test_dialog_module_imports_without_creating_a_window(self):
+        from ui.category_explorer import CategoryExplorerDialog
+        self.assertTrue(callable(CategoryExplorerDialog))
+
     def test_city_is_extracted_only_from_divar_city_urls(self):
         self.assertEqual(city_from_divar_url("https://divar.ir/s/dezful/buy-apartment"), "dezful")
         self.assertEqual(city_from_divar_url("https://divar.ir/s/tehran"), "tehran")
