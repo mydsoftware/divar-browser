@@ -146,7 +146,10 @@ class CategoryDiscovery:
             return
 
         self.visited.add(url)
-        node = self._record_node(title or url, url, parent_id, depth) if parent_id else None
+        is_city_landing = urlsplit(url).path.rstrip("/") == f"/s/{self.city}"
+        node = None if is_city_landing else self._record_node(
+            title or url, url, parent_id, depth
+        )
         if node:
             node["status"] = "visiting"
         try:
