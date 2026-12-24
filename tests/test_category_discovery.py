@@ -79,6 +79,44 @@ class CategoryDiscoveryTests(unittest.TestCase):
         self.assertEqual(links[0]["url"], "https://divar.ir/s/dezful/real-estate")
         self.assertEqual(links[-1]["url"], "https://divar.ir/s/dezful/category-10")
 
+    def test_city_landing_roots_are_registered_before_recursive_visits(self):
+        root = "https://divar.ir/s/dezful"
+        root_slugs = [
+            "real-estate", "vehicles", "electronic-devices", "home-kitchen",
+            "services", "personal-goods", "entertainment", "social-services",
+            "tools-materials-equipment", "jobs",
+        ]
+        pages = {
+            root: {"links": [
+                {"href": f"/s/dezful/{slug}", "title": slug}
+                for slug in root_slugs
+            ]}
+        }
+        # The first category page also exposes another root after its
+        # breadcrumb. Recursive discovery must not turn that root into a child.
+        pages[root + "/real-estate"] = {"links": [
+            {"href": "/s/dezful/real-estate", "title": "املاک"},
+            {"href": "/s/dezful/vehicles", "title": "وسایل نقلیه"},
+        ]}
+        for slug in root_slugs[1:]:
+            pages[root + "/" + slug] = {"links": [
+                {"href": "/s/dezful/" + slug, "title": slug},
+            ]}
+
+        result = CategoryDiscovery(
+            FakePage(pages), "dezful", delay_seconds=0
+        ).run(root)
+        roots = [
+            item for item in result["nodes"] if item["parent_id"] is None
+        ]
+        self.assertEqual(result["summary"]["root_categories"], 10)
+        self.assertEqual(len(roots), 10)
+        vehicles = next(
+            item for item in result["nodes"]
+            if item["url"] == root + "/vehicles"
+        )
+        self.assertIsNone(vehicles["parent_id"])
+
     def test_canonical_url_rejects_listing_external_and_other_city_links(self):
         base = "https://divar.ir/s/dezful"
         self.assertEqual(
