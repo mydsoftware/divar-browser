@@ -4,7 +4,9 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 from categories.catalog import load_catalog, save_catalog, validate_catalog
-from categories.discovery import CategoryDiscovery, canonical_category_url
+from categories.discovery import (
+    CategoryDiscovery, canonical_category_url, _category_links_from_page,
+)
 
 
 class Locator:
@@ -36,7 +38,47 @@ class FakePage:
         return self.current.get("title", "Divar")
 
 
+class DynamicNavigationPage:
+    url = "https://divar.ir/s/dezful"
+
+    def __init__(self):
+        self.reads = 0
+        self.partial = [
+            {"href": "/s/dezful/real-estate", "title": "املاک"},
+            {"href": "/s/dezful/vehicles", "title": "وسایل نقلیه"},
+        ]
+        self.complete = self.partial + [
+            {"href": f"/s/dezful/category-{i}", "title": f"دسته {i}"}
+            for i in range(3, 11)
+        ]
+
+    def locator(self, _selector):
+        page = self
+
+        class DynamicLocator:
+            def evaluate_all(self, _script):
+                page.reads += 1
+                return page.partial if page.reads == 1 else page.complete
+
+        return DynamicLocator()
+
+    def evaluate(self, _script):
+        pass
+
+    def wait_for_timeout(self, _ms):
+        pass
+
+
 class CategoryDiscoveryTests(unittest.TestCase):
+    def test_city_landing_waits_for_lazy_category_navigation(self):
+        page = DynamicNavigationPage()
+        links = _category_links_from_page(
+            page, "dezful", settle_dynamic_navigation=True
+        )
+        self.assertEqual(len(links), 10)
+        self.assertEqual(links[0]["url"], "https://divar.ir/s/dezful/real-estate")
+        self.assertEqual(links[-1]["url"], "https://divar.ir/s/dezful/category-10")
+
     def test_canonical_url_rejects_listing_external_and_other_city_links(self):
         base = "https://divar.ir/s/dezful"
         self.assertEqual(
