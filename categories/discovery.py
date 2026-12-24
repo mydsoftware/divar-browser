@@ -231,7 +231,7 @@ class CategoryDiscovery:
             "schema_version": 1, "source": "divar_visible_navigation",
             "city": self.city, "start_url": start_url,
             "generated_at": datetime.now(timezone.utc).isoformat(),
-            "complete": not self.stopped_reason and not self.failures
+            "complete": bool(nodes) and not self.stopped_reason and not self.failures
                        and all(node["verified"] for node in nodes),
             "stopped_reason": self.stopped_reason,
             "limits": {"max_pages": self.max_pages, "max_depth": self.max_depth,
