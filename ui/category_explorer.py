@@ -6,8 +6,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, ttk
 
-from categories.catalog import load_catalog
-from categories.explorer import category_path, matching_node_ids
+from categories.explorer import category_path, load_city_catalog, matching_node_ids
 
 
 class CategoryExplorerDialog(tk.Toplevel):
@@ -18,7 +17,7 @@ class CategoryExplorerDialog(tk.Toplevel):
         self.parent = parent
         self.on_select = on_select
         self.catalog_path = Path(catalog_path)
-        self.catalog = load_catalog(self.catalog_path)
+        self.catalog = load_city_catalog(self.catalog_path.parents[2], self.catalog_path.stem)
         self.nodes = {node["id"]: node for node in self.catalog["nodes"]}
         self.title(f"مرور دسته‌بندی‌های دیوار — {self.catalog['city']}")
         self.geometry("760x590")
