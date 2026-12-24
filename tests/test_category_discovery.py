@@ -88,7 +88,6 @@ class CategoryDiscoveryTests(unittest.TestCase):
                 {"href": "/s/dezful/vehicles", "title": "وسایل نقلیه"},
             ]},
         }
-        pages[old] = pages.pop("old")
         result = CategoryDiscovery(FakePage(pages), "dezful", delay_seconds=0).run(root)
         by_url = {item["url"]: item for item in result["nodes"]}
         self.assertEqual(by_url[sale]["parent_id"], "dezful.real-estate")
