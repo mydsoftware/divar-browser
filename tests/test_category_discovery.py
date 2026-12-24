@@ -79,6 +79,30 @@ class CategoryDiscoveryTests(unittest.TestCase):
         self.assertEqual(links[0]["url"], "https://divar.ir/s/dezful/real-estate")
         self.assertEqual(links[-1]["url"], "https://divar.ir/s/dezful/category-10")
 
+    def test_category_page_waits_for_hydrated_breadcrumb_navigation(self):
+        page = DynamicNavigationPage()
+        page.url = "https://divar.ir/s/dezful/detergent-tissue"
+        page.partial = []
+        page.complete = [
+            {"href": "/s/dezful/home-kitchen", "title": "خانه و آشپزخانه"},
+            {"href": "/s/dezful/washing-cleaning", "title": "شست‌وشو و نظافت"},
+            {"href": "/s/dezful/detergent-tissue", "title": "مواد شوینده و دستمال کاغذی"},
+            {"href": "/s/dezful/cleaning-supplies", "title": "لوازم نظافت"},
+            {"href": "/s/dezful/clothes-rack", "title": "بندرخت و رخت‌آویز"},
+        ]
+        links = _category_links_from_page(
+            page, "dezful", settle_dynamic_navigation=True
+        )
+        self.assertEqual(len(links), 5)
+        self.assertEqual(
+            links[2]["url"],
+            "https://divar.ir/s/dezful/detergent-tissue",
+        )
+        self.assertEqual(
+            [item["title"] for item in links[3:]],
+            ["لوازم نظافت", "بندرخت و رخت‌آویز"],
+        )
+
     def test_city_landing_roots_are_registered_before_recursive_visits(self):
         root = "https://divar.ir/s/dezful"
         root_slugs = [
