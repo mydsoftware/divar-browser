@@ -91,6 +91,8 @@ class CategoryExplorerHelperTests(unittest.TestCase):
             target.write_text(json.dumps(sample_catalog(), ensure_ascii=False), encoding="utf-8")
             loaded = load_city_catalog(folder, "dezful")
             self.assertEqual(loaded["city"], "dezful")
+            tehran_path = Path(folder) / "categories" / "catalogs" / "tehran.json"
+            tehran_path.write_text(json.dumps(sample_catalog(), ensure_ascii=False), encoding="utf-8")
             with self.assertRaises(ValueError):
                 load_city_catalog(folder, "tehran")
 
