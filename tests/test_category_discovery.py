@@ -100,6 +100,13 @@ class CategoryDiscoveryTests(unittest.TestCase):
         self.assertEqual(result["summary"]["discovered"], 6)
         self.assertTrue(result["complete"])
 
+    def test_empty_navigation_is_not_reported_as_complete(self):
+        root = "https://divar.ir/s/dezful"
+        result = CategoryDiscovery(FakePage({root: {"links": []}}), "dezful",
+                                   delay_seconds=0).run(root)
+        self.assertEqual(result["summary"]["discovered"], 0)
+        self.assertFalse(result["complete"])
+
     def test_http_429_stops_crawl(self):
         root = "https://divar.ir/s/dezful"
         page = FakePage({root: {"links": [], "status": 429}})
