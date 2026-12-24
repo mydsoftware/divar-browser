@@ -14,18 +14,18 @@ def validate_catalog(catalog: dict) -> list[str]:
         return ["نسخه یا ساختار کاتالوگ معتبر نیست."]
     city = catalog.get("city")
     if not isinstance(city, str) or not city:
-        errors.append("شناسه شهر موجود نیست.")
-        return errors
+        return ["شناسه شهر موجود نیست."]
     nodes = catalog.get("nodes")
     if not isinstance(nodes, list):
         return ["فهرست nodes معتبر نیست."]
+
     by_id, urls = {}, set()
     for index, node in enumerate(nodes):
         if not isinstance(node, dict):
             errors.append(f"گره شماره {index} شیء نیست.")
             continue
         node_id, url = node.get("id"), node.get("url")
-        if not node_id or node_id in by_id:
+        if not isinstance(node_id, str) or not node_id or node_id in by_id:
             errors.append(f"شناسه خالی یا تکراری در گره {index}: {node_id!r}")
         else:
             by_id[node_id] = node
@@ -35,27 +35,57 @@ def validate_catalog(catalog: dict) -> list[str]:
         parsed = urlsplit(url)
         parts = [part for part in parsed.path.split("/") if part]
         if (parsed.scheme != "https" or parsed.hostname != "divar.ir"
-                or len(parts) < 3 or parts[:2] != ["s", city]):
+                or len(parts) < 3 or parts[:2] != ["s", city]
+                or parsed.query or parsed.fragment):
             errors.append(f"URL خارج از محدوده شهر برای {node_id!r}: {url}")
         if url in urls:
             errors.append(f"URL تکراری: {url}")
         urls.add(url)
-        parent_id = node.get("parent_id")
-        if parent_id is not None and parent_id not in by_id and not any(
-            item.get("id") == parent_id for item in nodes if isinstance(item, dict)
-        ):
-            errors.append(f"والد ناموجود برای {node_id!r}: {parent_id!r}")
+        if not isinstance(node.get("depth"), int) or node["depth"] < 1:
+            errors.append(f"عمق نامعتبر برای {node_id!r}")
         if not isinstance(node.get("children", []), list):
             errors.append(f"children باید فهرست باشد: {node_id!r}")
-    for node in nodes:
-        if not isinstance(node, dict):
-            continue
+        elif len(node.get("children", [])) != len(set(node.get("children", []))):
+            errors.append(f"فرزند تکراری برای {node_id!r}")
+        if not isinstance(node.get("verified"), bool):
+            errors.append(f"وضعیت verified باید boolean باشد: {node_id!r}")
+        if node.get("is_leaf") not in (True, False, None):
+            errors.append(f"is_leaf نامعتبر برای {node_id!r}")
+
+    for node_id, node in by_id.items():
+        parent_id = node.get("parent_id")
+        if parent_id is not None:
+            parent = by_id.get(parent_id)
+            if parent is None:
+                errors.append(f"والد ناموجود برای {node_id!r}: {parent_id!r}")
+            elif node_id not in parent.get("children", []):
+                errors.append(f"رابطه والد/فرزند یک‌طرفه است: {parent_id} -> {node_id}")
+            if parent_id == node_id:
+                errors.append(f"گره نمی‌تواند والد خودش باشد: {node_id}")
         for child_id in node.get("children", []):
             child = by_id.get(child_id)
             if child is None:
-                errors.append(f"فرزند ناموجود برای {node.get('id')!r}: {child_id!r}")
-            elif child.get("parent_id") != node.get("id"):
-                errors.append(f"رابطه والد/فرزند ناسازگار: {node.get('id')} -> {child_id}")
+                errors.append(f"فرزند ناموجود برای {node_id!r}: {child_id!r}")
+            elif child.get("parent_id") != node_id:
+                errors.append(f"رابطه والد/فرزند ناسازگار: {node_id} -> {child_id}")
+
+    # Detect parent cycles without relying on recursion depth.
+    for node_id in by_id:
+        seen, current = set(), node_id
+        while current in by_id:
+            if current in seen:
+                errors.append(f"چرخه در درخت دسته‌بندی از {node_id!r}")
+                break
+            seen.add(current)
+            current = by_id[current].get("parent_id")
+            if current is None:
+                break
+
+    if catalog.get("complete") is True:
+        if catalog.get("stopped_reason") or catalog.get("failures"):
+            errors.append("کاتالوگ کامل نمی‌تواند توقف یا خطای ثبت‌شده داشته باشد.")
+        if any(not node.get("verified") for node in by_id.values()):
+            errors.append("کاتالوگ کامل دارای گره تأییدنشده است.")
     return errors
 
 
