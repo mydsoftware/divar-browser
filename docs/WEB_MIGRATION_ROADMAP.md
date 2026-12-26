@@ -38,7 +38,9 @@
 
 ## فاز W2 — امکان‌سنجی مستقل Browser Adapter
 
-**وضعیت: آداپتر Windows و ابزار تشخیص Android پیاده‌سازی شده؛ تأیید نهایی Android منتظر اجرای Probe روی Galaxy A54 است.**
+**وضعیت: پیاده‌سازی و CI موفق؛ فاز هنوز برای تأیید نهایی دستگاه‌ها باز است.**
+
+GitHub Actions run `51917575148`: Success، compileall موفق، 142 تست موفق. smoke test واقعی Windows و اجرای Probe روی Galaxy A54 همچنان باقی است.
 
 ### Windows
 - [x] جداسازی adapter اختصاصی Playwright با capability report.
