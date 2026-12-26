@@ -132,7 +132,10 @@ class BrowserWorker:
                                 self.config.pop("_active_filter_spec", None)
                                 self.emit("collection_stopped", "user")
                             else:
-                                self.collect(spec["target_count"])
+                                collected = self.collect(spec["target_count"])
+                                if collected and self.ads and not self.stop_event.is_set() and not self.rate_limited.is_set():
+                                    self.emit("status", f"جمع‌آوری {len(self.ads)} آگهی کامل شد؛ استخراج جزئیات آغاز می‌شود.")
+                                    self.extract_details()
                         except Exception as exc:
                             self.config.pop("_active_filter_spec", None)
                             self.emit("error", f"فیلتر اجرا نشد: {exc}")
@@ -188,7 +191,7 @@ class BrowserWorker:
             clear_authorized_ad_ids(self.config.get("_authorized_ad_ids_file"))
         except RuntimeError as exc:
             self.emit("error", str(exc))
-            return
+            return False
         save_extracted_ad_ids(found, self.config.get("_extracted_ids_file"))
         self.collecting = True
         try:
@@ -210,7 +213,7 @@ class BrowserWorker:
             if self.rate_limited.is_set():
                 self.emit("status", "دیوار پاسخ HTTP 429 داده است؛ برای رعایت محدودیت، استخراج متوقف شد.")
                 self.emit("collection_stopped", "http_429")
-                return
+                return False
 
             include_keywords = active_filter.get("include_keywords", [])
             exclude_keywords = active_filter.get("exclude_keywords", [])
@@ -295,17 +298,21 @@ class BrowserWorker:
             if stopped_by_rate_limit:
                 self.emit("status", f"به دلیل دریافت HTTP 429، استخراج بدون تلاش مجدد متوقف شد؛ {len(self.ads)} آگهی ذخیره شد.")
                 self.emit("collection_stopped", "http_429")
+                return False
             elif stopped_by_user:
                 self.emit("status", f"استخراج به درخواست کاربر متوقف شد؛ {len(self.ads)} آگهی ذخیره شد.")
                 self.emit("collection_stopped", "user")
+                return False
             else:
                 self.emit("status", f"{len(self.ads)} آگهی پیدا شد؛ برای تأیید فهرست رضایت، پیام تأیید را بررسی کنید.")
                 self.emit("collection_complete", len(self.ads))
+                return True
         except Exception as exc:
             save_extracted_ad_ids(found, self.config.get("_extracted_ids_file"))
             self.ads = found[:limit] if "limit" in locals() else found
             self.emit("ads", self.ads)
             self.emit("error", f"خطا در جمع‌آوری: {exc}")
+            return False
         finally:
             self.collecting = False
 
@@ -430,8 +437,8 @@ class BrowserWorker:
             self.config["message"] = spec["message"] or self.config.get("message", "سلام")
             self.config["max_ads_per_run"] = spec["target_count"]
             self.emit("status", f"نتایج جستجو آماده شد؛ جمع‌آوری حداکثر {spec['target_count']} آگهی آغاز می‌شود.")
-            self.collect(spec["target_count"])
-            if self.ads and not self.stop_event.is_set() and not self.rate_limited.is_set():
+            collected = self.collect(spec["target_count"])
+            if collected and self.ads and not self.stop_event.is_set() and not self.rate_limited.is_set():
                 self.extract_details()
         except Exception as exc:
             self.emit("error", f"جستجوی کلمه کلیدی انجام نشد: {exc}")
