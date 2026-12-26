@@ -87,6 +87,7 @@ class KeywordSearchWorkerTests(unittest.TestCase):
             def collect(self, requested_limit=None):
                 self.collected_limit = requested_limit
                 self.ads = ["https://divar.ir/v/sample"]
+                return True
             def extract_details(self):
                 self.details_called = True
 
