@@ -51,7 +51,7 @@
 - [x] ثبت محدودیت دسترسی Termux به Package Manager و نبود SDK/Gradle کامل در محیط گوشی.
 - [x] ایجاد پروژه مستقل Android WebView Probe و workflow ساخت APK در GitHub Actions.
 - [x] طراحی آزمون DOM click، Cookie آزمایشی و اتصال loopback به health endpoint محلی Termux.
-- [ ] ساخت موفق APK در GitHub Actions و دریافت artifact.
+- [x] ساخت موفق APK در GitHub Actions و دریافت artifact (run 51919313939).
 - [ ] نصب و اجرای APK روی Galaxy A54؛ تأیید DOM click.
 - [ ] اجرای health server در Termux و تأیید local API.
 - [ ] بستن کامل برنامه و اجرای مجدد؛ تأیید Cookie persistence.

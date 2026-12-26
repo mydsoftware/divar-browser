@@ -69,3 +69,10 @@ GitHub Actions run 51917689706 با وضعیت Success؛ این CI مربوط ب
 ## محدودیت اجرای فعلی
 
 محیط اجرا به Galaxy A54 و Windows desktop کاربر دسترسی مستقیم ندارد. تست واقعی نصب، DOM، loopback و Cookie باید روی گوشی/رایانه هدف انجام شود.
+
+
+## نتیجه APK آزمایشی Android
+
+GitHub Actions run 51919313939 با وضعیت Success؛ هر دو مرحله Build debug APK و Upload APK موفق شدند. Artifact با نام myd-android-webview-probe-debug در دسترس است و تا 2027-01-09 اعتبار دارد. این نتیجه فقط ساخت APK را تأیید می‌کند؛ DOM، اتصال Termux loopback و Cookie persistence هنوز باید روی Galaxy A54 اجرا و تأیید شوند.
+
+Regression CI برای commit 296cba954b4bc13bd4558e921184d03c9f90e019 نیز موفق بود: 144 تست از 144 تست.
