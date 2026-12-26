@@ -32,7 +32,8 @@ class JobStore:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS jobs (
                     id TEXT PRIMARY KEY, status TEXT NOT NULL, created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL, config_json TEXT NOT NULL DEFAULT '{}', error TEXT
+                    updated_at TEXT NOT NULL, config_json TEXT NOT NULL DEFAULT '{}', error TEXT,
+                    operation_status TEXT NOT NULL DEFAULT 'idle', operation_command TEXT
                 );
                 CREATE TABLE IF NOT EXISTS job_events (
                     id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL,
@@ -41,6 +42,11 @@ class JobStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_job_events_job_id_id ON job_events(job_id,id);
             """)
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(jobs)")}
+            if "operation_status" not in columns:
+                db.execute("ALTER TABLE jobs ADD COLUMN operation_status TEXT NOT NULL DEFAULT 'idle'")
+            if "operation_command" not in columns:
+                db.execute("ALTER TABLE jobs ADD COLUMN operation_command TEXT")
             db.commit()
         self.recover_interrupted()
 
@@ -64,6 +70,16 @@ class JobStore:
                        (status, _now(), error, job_id))
             db.commit()
 
+    def update_operation(self, job_id: str, status: str, command: str | None = None):
+        with self._lock, closing(self._connect()) as db:
+            if command is None:
+                db.execute("UPDATE jobs SET operation_status=?,updated_at=? WHERE id=?",
+                           (status, _now(), job_id))
+            else:
+                db.execute("UPDATE jobs SET operation_status=?,operation_command=?,updated_at=? WHERE id=?",
+                           (status, command, _now(), job_id))
+            db.commit()
+
     def add_event(self, job_id: str, kind: str, payload: Any = None) -> int:
         with self._lock, closing(self._connect()) as db:
             cur = db.execute("INSERT INTO job_events(job_id,created_at,kind,payload_json) VALUES(?,?,?,?)",
@@ -77,11 +93,12 @@ class JobStore:
         if row is None:
             return None
         return {"id": row["id"], "status": row["status"], "created_at": row["created_at"],
-                "updated_at": row["updated_at"], "config": json.loads(row["config_json"]), "error": row["error"]}
+                "updated_at": row["updated_at"], "config": json.loads(row["config_json"]), "error": row["error"],
+                "operation_status": row["operation_status"], "operation_command": row["operation_command"]}
 
     def list(self, limit: int = 50):
         with closing(self._connect()) as db:
-            rows = db.execute("SELECT id,status,created_at,updated_at,error FROM jobs ORDER BY created_at DESC LIMIT ?",
+            rows = db.execute("SELECT id,status,created_at,updated_at,error,operation_status,operation_command FROM jobs ORDER BY created_at DESC LIMIT ?",
                               (max(1, min(100, limit)),)).fetchall()
         return [dict(row) for row in rows]
 
@@ -188,6 +205,7 @@ class JobManager:
                 continue
             kind, value = event
             self.store.add_event(job_id, kind, value)
+            self._apply_operation_event(job_id, kind, value)
             if kind == "error":
                 had_error = True
         previous = self.store.get(job_id) or {}
@@ -197,6 +215,23 @@ class JobManager:
             if self._active_job_id == job_id:
                 self._active_job_id = None
         self.store.update(job_id, status)
+
+    def _apply_operation_event(self, job_id: str, kind: str, value: Any):
+        current = self.store.get(job_id) or {}
+        command = current.get("operation_command")
+        if kind == "command_queued":
+            self.store.update_operation(job_id, "queued", (value or {}).get("command"))
+        elif kind == "operation_started":
+            self.store.update_operation(job_id, "running", (value or {}).get("command") or command)
+        elif kind == "collection_complete":
+            next_status = "running" if command in {"run_filter", "keyword_search"} else "completed"
+            self.store.update_operation(job_id, next_status)
+        elif kind == "details_complete":
+            self.store.update_operation(job_id, "completed")
+        elif kind in {"collection_stopped", "details_stopped"}:
+            self.store.update_operation(job_id, "stopped")
+        elif kind == "error":
+            self.store.update_operation(job_id, "failed")
 
     def command(self, job_id: str, kind: str, value: Any = None):
         if kind not in ALLOWED_COMMANDS:
@@ -220,6 +255,7 @@ class JobManager:
         if kind == "run_filter":
             from filters.spec import normalize_filter_spec
             value = normalize_filter_spec(value)
+        self.store.update_operation(job_id, "queued", kind)
         self.service.command(kind, value)
         self.store.add_event(job_id, "command_queued", {"command": kind})
         return {"accepted": True, "command": kind}
