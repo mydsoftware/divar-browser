@@ -107,7 +107,7 @@ class BrowserWorker:
                     except queue.Empty:
                         continue
 
-                    if cmd[0] in {"diagnose", "collect", "extract_details", "run_filter", "keyword_search"}:
+                    if cmd[0] in {"collect", "extract_details", "run_filter", "keyword_search"}:
                         self.emit("operation_started", {"command": cmd[0]})
 
                     if cmd[0] == "diagnose":
@@ -450,6 +450,7 @@ class BrowserWorker:
         """Extract public detail metadata for the current URL list; never send messages."""
         if not self.ads:
             self.emit("status", "ابتدا فهرست آگهی‌ها را جمع‌آوری کنید.")
+            self.emit("operation_finished", {"reason": "no_ads"})
             return
         if self.rate_limited.is_set():
             self.emit("details_stopped", {"records": 0, "errors": 0, "reason": "http_429"})
@@ -459,6 +460,7 @@ class BrowserWorker:
             self.emit("error", "مسیر ذخیره جزئیات این پروفایل تنظیم نشده است.")
             return
         repository = DetailRepository(output_path)
+        self.emit("details_started", {"total": len(self.ads)})
         records, errors, excel_errors = 0, 0, 0
         total = len(self.ads)
         self.emit("status", f"استخراج جزئیات {total} آگهی شروع شد؛ برای توقف از دکمه توقف استفاده کنید.")
