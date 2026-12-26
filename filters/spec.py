@@ -69,12 +69,32 @@ def normalize_filter_spec(data):
         raise ValueError("تعداد هدف باید عدد صحیح مثبت باشد.") from None
     if target < 1:
         raise ValueError("تعداد هدف باید حداقل ۱ باشد.")
-    category_id = str(data.get("category_id", "real_estate")).strip()
-    subcategory_id = str(data.get("subcategory_id", "residential_sale")).strip()
-    validate_category_selection(category_id, subcategory_id)
-    category_fields = normalize_filter_values(
-        category_id, data.get("category_fields", {})
-    )
+    category_node_id = str(data.get("category_node_id", "")).strip()
+    category_city = str(data.get("category_city", "")).strip().lower()
+    category_title = " ".join(str(data.get("category_title", "")).split()).strip()
+    raw_breadcrumb = data.get("category_breadcrumb", [])
+    if category_node_id:
+        # Catalog IDs are separate from the legacy static registry namespace.
+        if category_city != "dezful" or not category_node_id.startswith("dezful.") or len(category_node_id) > 180:
+            raise ValueError("شناسه دسته‌بندی کاتالوگ معتبر نیست.")
+        if not category_title or len(category_title) > 120:
+            raise ValueError("عنوان دسته‌بندی انتخاب‌شده معتبر نیست.")
+        if not isinstance(raw_breadcrumb, list) or not raw_breadcrumb or len(raw_breadcrumb) > 12:
+            raise ValueError("مسیر دسته‌بندی انتخاب‌شده معتبر نیست.")
+        breadcrumb = [" ".join(str(part).split()).strip() for part in raw_breadcrumb]
+        if any(not part or len(part) > 120 for part in breadcrumb) or breadcrumb[-1] != category_title:
+            raise ValueError("مسیر دسته‌بندی با عنوان انتخاب‌شده تطابق ندارد.")
+        category_id = ""
+        subcategory_id = ""
+        category_fields = {}
+    else:
+        category_id = str(data.get("category_id", "real_estate")).strip()
+        subcategory_id = str(data.get("subcategory_id", "residential_sale")).strip()
+        validate_category_selection(category_id, subcategory_id)
+        category_fields = normalize_filter_values(category_id, data.get("category_fields", {}))
+        category_city = ""
+        category_title = ""
+        breadcrumb = []
     include = _terms(data.get("include_keywords", []), "واژه‌های شامل")
     exclude = _terms(data.get("exclude_keywords", []), "واژه‌های مستثنا")
     overlap = {_term_key(term) for term in include} & {_term_key(term) for term in exclude}
@@ -89,6 +109,10 @@ def normalize_filter_spec(data):
         "category_id": category_id,
         "subcategory_id": subcategory_id,
         "category_fields": category_fields,
+        "category_node_id": category_node_id,
+        "category_city": category_city,
+        "category_title": category_title,
+        "category_breadcrumb": breadcrumb,
         "include_keywords": include,
         "exclude_keywords": exclude,
     }
