@@ -85,10 +85,12 @@ class BrowserWorker:
             data_root = self.config.get("_data_root")
             default_db = AppPaths.from_root(data_root).profile().database if data_root else DB
             self.history = self.history_factory(self.config.get("_db_path", default_db))
-            profile = Path(
-                self.config.get("_profile_dir")
-                or ROOT / self.config.get("profile_dir", "chrome_profile")
+            data_root = self.config.get("_data_root")
+            default_profile = (
+                AppPaths.from_root(data_root).profile().browser_profile
+                if data_root else ROOT / self.config.get("profile_dir", "chrome_profile")
             )
+            profile = Path(self.config.get("_profile_dir") or default_profile)
             profile.mkdir(parents=True, exist_ok=True)
             with self.browser_manager_factory(
                 str(profile), channel=self.config.get("_browser_channel", "chrome"), headless=self.config.get("_headless", False),
@@ -597,7 +599,7 @@ class BrowserWorker:
             }""")
             folder = Path(self.config.get("_diagnostics_dir") or ROOT / "diagnostics")
             folder.mkdir(parents=True, exist_ok=True)
-            stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            stamp = self.clock.now().strftime("%Y%m%d_%H%M%S")
             output = folder / f"divar_dom_{stamp}.json"
             output.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2), encoding="utf-8")
             self.emit("diagnostic", str(output))
