@@ -70,6 +70,22 @@ class DynamicNavigationPage:
 
 
 class CategoryDiscoveryTests(unittest.TestCase):
+    def test_catalog_rejects_depth_metadata_below_actual_tree_depth(self):
+        catalog = {
+            "schema_version": 1, "city": "dezful", "complete": True,
+            "stopped_reason": None, "failures": [], "limits": {"max_depth": 1},
+            "nodes": [
+                {"id": "dezful.root", "title": "ریشه", "url": "https://divar.ir/s/dezful/root",
+                 "parent_id": None, "depth": 1, "children": ["dezful.child"],
+                 "verified": True, "is_leaf": False},
+                {"id": "dezful.child", "title": "فرزند", "url": "https://divar.ir/s/dezful/child",
+                 "parent_id": "dezful.root", "depth": 2, "children": [],
+                 "verified": True, "is_leaf": True},
+            ],
+        }
+        errors = validate_catalog(catalog)
+        self.assertTrue(any("عمق واقعی درخت" in error for error in errors))
+
     def test_city_landing_waits_for_lazy_category_navigation(self):
         page = DynamicNavigationPage()
         links = _category_links_from_page(
