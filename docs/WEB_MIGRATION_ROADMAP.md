@@ -44,7 +44,7 @@
 - [x] اتصال BrowserWorker پیش‌فرض به Windows adapter با حفظ تزریق factory و BrowserManager قدیمی.
 - [x] تست lifecycle و رد اجرای adapter روی سیستم‌عامل غیر Windows.
 - [x] افزودن smoke test واقعی Chrome با پروفایل موقت و Cookie مصنوعی.
-- [ ] اجرای smoke test روی Windows هدف و ثبت synthetic_cookie_persisted=true.
+- [x] اجرای smoke test واقعی روی Windows 10 کامپیوتر دوم؛ synthetic_cookie_persisted=true و عدم مراجعه به سایت خارجی تأیید شد.
 
 ### Android / Galaxy A54
 - [x] ساخت ابزار read-only تشخیص Python/ABI، باینری مرورگر، ماژول‌ها، CDP loopback و WebView DevTools sockets.
@@ -63,12 +63,18 @@
 
 ## فاز W3 — API محلی و مدیریت کارها
 
-- [ ] FastAPI با bind پیش‌فرض فقط روی 127.0.0.1.
-- [ ] API وضعیت، شروع، توقف و مشاهده کارها.
-- [ ] WebSocket محلی برای رویدادها و پیشرفت کار.
-- [ ] ذخیره پایدار job state و recovery پس از restart.
-- [ ] کنترل هم‌زمانی و جلوگیری از اجرای تداخل‌آمیز روی یک browser profile.
-- [ ] تست API، WebSocket، لغو، خطا و restart.
+**وضعیت: پیاده‌سازی اولیه روی شاخه انجام شده؛ تأیید نهایی منوط به CI و تست واقعی Windows است.**
+
+- [x] FastAPI با bind پیش‌فرض فقط روی 127.0.0.1 و middleware بررسی Host/Origin.
+- [x] API وضعیت، شروع، توقف و مشاهده کارها با استفاده از ApplicationService و BrowserWorker موجود.
+- [x] WebSocket محلی با بازپخش رویدادهای ذخیره‌شده.
+- [x] ذخیره پایدار job state در SQLite و تبدیل کارهای فعال به interrupted هنگام restart؛ بدون resume خودکار.
+- [x] محدودیت یک Worker فعال در هر نصب و ساخت مسیرها فقط از AppPaths.
+- [x] allowlist فرمان‌ها؛ فرمان‌های process، process_one و process_urls از Web API مسدود هستند.
+- [ ] اجرای موفق CI و regression suite کامل.
+- [ ] تست عملی API و بازکردن Chrome روی Windows هدف.
+
+جزئیات: W3_LOCAL_API.md. Android در این مرحله متوقف است و Probe آن حذف یا تغییر داده نشده.
 
 ## فاز W4 — Web UI واکنش‌گرا
 
