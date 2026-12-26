@@ -38,11 +38,36 @@ class WebUiApiTests(unittest.TestCase):
         self.assertTrue(legacy.is_file())
         self.assertEqual(self.client.delete("/api/profiles/default").status_code, 400)
 
-    def test_categories_report_missing_city_catalog_without_fabrication(self):
-        result = self.client.get("/api/categories").json()
-        self.assertIn("real_estate", result["registry"])
-        self.assertFalse(result["catalog"]["available"])
-        self.assertEqual(result["catalog"]["node_count"], 0)
+    def test_categories_load_city_catalog_from_canonical_path(self):
+        missing = self.client.get("/api/categories").json()
+        self.assertIn("real_estate", missing["registry"])
+        self.assertFalse(missing["catalog"]["available"])
+        self.assertEqual(missing["catalog"]["node_count"], 0)
+
+        from categories.catalog import save_catalog
+        catalog = {
+            "schema_version": 1,
+            "city": "dezful",
+            "complete": True,
+            "stopped_reason": None,
+            "failures": [],
+            "nodes": [{
+                "id": "dezful.real-estate",
+                "title": "املاک",
+                "url": "https://divar.ir/s/dezful/real-estate",
+                "parent_id": None,
+                "depth": 1,
+                "is_leaf": True,
+                "verified": True,
+                "children": [],
+            }],
+        }
+        save_catalog(catalog, self.root / "categories" / "catalogs" / "dezful.json")
+        loaded = self.client.get("/api/categories").json()
+        self.assertTrue(loaded["catalog"]["available"])
+        self.assertEqual(loaded["catalog"]["node_count"], 1)
+        self.assertEqual(loaded["catalog"]["verified"], 1)
+        self.assertTrue(loaded["catalog"]["complete"])
 
     def test_results_and_exports_are_profile_scoped(self):
         profile = self.client.post("/api/profiles", json={"name": "نتایج"}).json()

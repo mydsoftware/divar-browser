@@ -141,13 +141,19 @@ def create_app(data_root: str | Path | None = None, *, worker_factory=None,
     @app.get("/api/categories")
     def categories():
         from categories.registry import CATEGORIES
-        catalog_path = root / "categories" / "dezful.json"
+        from categories.explorer import catalog_path_for_city, load_city_catalog
+        catalog_path = catalog_path_for_city(root, "dezful")
         catalog = {"available": False, "city": "دزفول", "node_count": 0}
         if catalog_path.is_file():
             try:
-                from categories.catalog import load_catalog
-                loaded = load_catalog(catalog_path)
-                catalog = {"available": True, "city": loaded.get("city"), "node_count": len(loaded.get("nodes", []))}
+                loaded = load_city_catalog(root, "dezful")
+                catalog = {
+                    "available": True,
+                    "city": loaded.get("city"),
+                    "node_count": len(loaded.get("nodes", [])),
+                    "verified": sum(1 for node in loaded.get("nodes", []) if node.get("verified")),
+                    "complete": loaded.get("complete") is True,
+                }
             except (OSError, ValueError):
                 catalog["invalid"] = True
         return {"registry": CATEGORIES, "catalog": catalog}
