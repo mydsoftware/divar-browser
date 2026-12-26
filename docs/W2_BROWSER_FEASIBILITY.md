@@ -18,14 +18,14 @@
 
 ### Smoke test پیشنهادی Windows
 
-از ریشه مخزن اجرا شود:
+از ریشه مخزن و در PowerShell اجرا شود:
 
 ```powershell
-python -m compileall -q platform_adapters tools
-python -m unittest tests.test_browser_manager tests.test_platform_adapters -v
+py -3 -m unittest tests.test_browser_manager tests.test_platform_adapters -v
+py -3 tools/windows_browser_smoke.py
 ```
 
-تست واحد، قرارداد و lifecycle را بررسی می‌کند؛ تأیید اجرای Chrome واقعی نیازمند اجرای محلی با Chrome نصب‌شده و یک پروفایل آزمایشی است.
+اسکریپت دوم Chrome واقعی را با یک پروفایل موقت باز می‌کند، فقط به `about:blank` می‌رود و ماندگاری یک cookie آزمایشی محلی را پس از بستن و بازکردن مجدد context بررسی می‌کند. پروفایل کاربر دست‌کاری نمی‌شود و هیچ سایت خارجی باز نمی‌شود. نتیجه باید شامل `synthetic_cookie_persisted: true` باشد.
 
 ## Android / Termux
 
