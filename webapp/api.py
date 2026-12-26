@@ -38,8 +38,12 @@ def default_data_root() -> Path:
     return Path(base) / "MYD" / "DivarBrowser" / "Windows"
 
 def create_app(data_root: str | Path | None = None, *, worker_factory=None,
-               manager: JobManager | None = None) -> FastAPI:
+               manager: JobManager | None = None,
+               catalog_root: str | Path | None = None) -> FastAPI:
     root = Path(data_root or default_data_root()).expanduser().resolve()
+    # Bundled, read-only catalogs belong to the application source/package, not the
+    # per-installation mutable data directory (LOCALAPPDATA on Windows).
+    catalog_root = Path(catalog_root or Path(__file__).resolve().parents[1]).expanduser().resolve()
     app = FastAPI(title="MYD Divar Browser Local API", version="0.4.0")
     app.add_middleware(LocalOnlyMiddleware)
     app.state.job_manager = manager or JobManager(root, worker_factory=worker_factory)
@@ -142,11 +146,11 @@ def create_app(data_root: str | Path | None = None, *, worker_factory=None,
     def categories():
         from categories.registry import CATEGORIES
         from categories.explorer import catalog_path_for_city, load_city_catalog
-        catalog_path = catalog_path_for_city(root, "dezful")
+        catalog_path = catalog_path_for_city(catalog_root, "dezful")
         catalog = {"available": False, "city": "دزفول", "node_count": 0}
         if catalog_path.is_file():
             try:
-                loaded = load_city_catalog(root, "dezful")
+                loaded = load_city_catalog(catalog_root, "dezful")
                 depths = [node.get("depth", 0) for node in loaded.get("nodes", [])]
                 actual_depth = max(depths, default=0)
                 declared_depth = (loaded.get("limits") or {}).get("max_depth")
@@ -172,11 +176,11 @@ def create_app(data_root: str | Path | None = None, *, worker_factory=None,
         from categories.explorer import (
             catalog_path_for_city, load_city_catalog, matching_node_ids,
         )
-        catalog_path = catalog_path_for_city(root, city)
+        catalog_path = catalog_path_for_city(catalog_root, city)
         if not catalog_path.is_file():
             raise HTTPException(status_code=404, detail="کاتالوگ دسته‌بندی دزفول نصب نشده است.")
         try:
-            catalog = load_city_catalog(root, city)
+            catalog = load_city_catalog(catalog_root, city)
         except (OSError, ValueError) as exc:
             raise HTTPException(status_code=503, detail="کاتالوگ دسته‌بندی نامعتبر یا غیرقابل‌خواندن است.") from exc
 
