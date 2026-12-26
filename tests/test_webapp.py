@@ -110,7 +110,7 @@ class JobApiTests(unittest.TestCase):
     def test_url_validation_and_unknown_profile_rejection(self):
         self.assertEqual(self.client.post("/api/jobs", json={"group_url": "http://divar.ir/s/dezful"}).status_code, 400)
         self.assertEqual(self.client.post("/api/jobs", json={"group_url": "https://example.com"}).status_code, 400)
-        self.assertEqual(self.client.post("/api/jobs", json={"group_url": "https://divar.ir/s/dezful", "profile_id": "../escape"}).status_code, 400)
+        self.assertEqual(self.client.post("/api/jobs", json={"group_url": "https://divar.ir/s/dezful", "profile_id": "../escape"}).status_code, 404)
 
     def test_single_active_worker_per_installation(self):
         self.start()

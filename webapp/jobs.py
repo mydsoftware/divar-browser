@@ -1,6 +1,5 @@
 """SQLite-backed job lifecycle over the existing ApplicationService/BrowserWorker."""
 from __future__ import annotations
-
 from contextlib import closing
 from datetime import datetime, timezone
 import json
@@ -10,7 +9,6 @@ import threading
 import uuid
 from pathlib import Path
 from typing import Any
-
 from core.paths import AppPaths
 from core.services import ApplicationService
 from core.settings import read_config
@@ -18,14 +16,11 @@ from core.settings import read_config
 ALLOWED_COMMANDS = {"diagnose", "collect", "extract_details", "run_filter", "keyword_search"}
 ACTIVE_STATES = {"starting", "running", "stopping"}
 
-
 def _now():
     return datetime.now(timezone.utc).isoformat()
 
-
 def _json(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str)
-
 
 class JobStore:
     def __init__(self, path: str | Path):
@@ -37,8 +32,7 @@ class JobStore:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS jobs (
                     id TEXT PRIMARY KEY, status TEXT NOT NULL, created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL, config_json TEXT NOT NULL DEFAULT '{}',
-                    error TEXT
+                    updated_at TEXT NOT NULL, config_json TEXT NOT NULL DEFAULT '{}', error TEXT
                 );
                 CREATE TABLE IF NOT EXISTS job_events (
                     id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL,
@@ -58,7 +52,6 @@ class JobStore:
 
     def create(self, job_id: str, config: dict[str, Any]):
         stamp = _now()
-        # Persist only non-secret public settings; never persist runtime paths/cookies.
         public = {k: v for k, v in config.items() if not str(k).startswith("_") and k != "message"}
         with self._lock, closing(self._connect()) as db:
             db.execute("INSERT INTO jobs(id,status,created_at,updated_at,config_json) VALUES(?,?,?,?,?)",
@@ -84,8 +77,7 @@ class JobStore:
         if row is None:
             return None
         return {"id": row["id"], "status": row["status"], "created_at": row["created_at"],
-                "updated_at": row["updated_at"], "config": json.loads(row["config_json"]),
-                "error": row["error"]}
+                "updated_at": row["updated_at"], "config": json.loads(row["config_json"]), "error": row["error"]}
 
     def list(self, limit: int = 50):
         with closing(self._connect()) as db:
@@ -117,7 +109,6 @@ class JobStore:
                 db.execute("INSERT INTO job_events(job_id,created_at,kind,payload_json) VALUES(?,?,?,?)",
                            (row["id"], stamp, "interrupted", _json({"reason": "application_restart"})))
             db.commit()
-
 
 class JobManager:
     def __init__(self, data_root: str | Path, *, worker_factory=None, store: JobStore | None = None):
@@ -156,10 +147,12 @@ class JobManager:
             config["max_ads_per_run"] = count
         config.update({
             "_data_root": str(self.paths.root), "_profile_id": profile_id,
+            "_profile_name": str(payload.get("_profile_name") or ("پیش‌فرض" if profile_id == "default" else profile_id)),
             "_profile_dir": str(profile.browser_profile), "_db_path": str(profile.database),
             "_config_path": str(profile.config), "_extracted_ids_file": str(profile.extracted_ids),
             "_authorized_ad_ids_file": str(profile.authorized_ids),
-            "_diagnostics_dir": str(profile.diagnostics), "_details_file": str(profile.details),
+            "_diagnostics_dir": str(profile.diagnostics),
+            "_extracted_details_file": str(profile.details),
             "_excel_export_file": str(profile.excel_export),
             "_headless": bool(payload.get("headless", False)),
         })
@@ -176,7 +169,6 @@ class JobManager:
                 self.store.update(job_id, "failed", str(exc))
                 raise
             self._active_job_id = job_id
-            # Persist the accepted state before monitoring can observe a fast worker exit.
             self.store.update(job_id, "running")
             self.store.add_event(job_id, "job_started", {"profile_id": profile_id})
             self._monitor_stop.clear()
@@ -187,7 +179,6 @@ class JobManager:
 
     def _monitor(self, job_id: str):
         had_error = False
-
         while not self._monitor_stop.is_set():
             try:
                 event = self.service.events.get(timeout=0.2)
@@ -195,33 +186,16 @@ class JobManager:
                 if not self.service.is_running:
                     break
                 continue
-
             kind, value = event
             self.store.add_event(job_id, kind, value)
-
             if kind == "error":
                 had_error = True
-
         previous = self.store.get(job_id) or {}
-
-        status = (
-            "failed"
-            if had_error
-            else "stopped"
-            if previous.get("status") == "stopping"
-            else "completed"
-        )
-
-        self.store.add_event(
-            job_id,
-            "job_finished",
-            {"status": status},
-        )
-
+        status = "failed" if had_error else "stopped" if previous.get("status") == "stopping" else "completed"
+        self.store.add_event(job_id, "job_finished", {"status": status})
         with self._lock:
             if self._active_job_id == job_id:
                 self._active_job_id = None
-
         self.store.update(job_id, status)
 
     def command(self, job_id: str, kind: str, value: Any = None):

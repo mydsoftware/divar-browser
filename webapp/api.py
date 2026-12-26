@@ -1,17 +1,17 @@
-"""FastAPI application factory for the Windows-local MYD web API."""
+"""Local-only FastAPI application and static Web UI."""
 from __future__ import annotations
-
 import asyncio
+import json
 import os
 from pathlib import Path
 from typing import Any
-
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
-
 from webapp.jobs import JobManager
+from webapp.profiles import ProfileRegistry
 from webapp.security import LocalOnlyMiddleware
-
 
 class StartJobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -20,30 +20,40 @@ class StartJobRequest(BaseModel):
     max_ads_per_run: int | None = Field(default=None, ge=1, le=500)
     headless: bool = False
 
-
 class CommandRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     command: str = Field(min_length=1, max_length=40)
     value: Any = None
 
+class ProfileCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=60)
+
+class ProfileRenameRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=60)
 
 def default_data_root() -> Path:
-    base = os.environ.get("LOCALAPPDATA")
-    if not base:
-        base = str(Path.home() / "AppData" / "Local")
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
     return Path(base) / "MYD" / "DivarBrowser" / "Windows"
-
 
 def create_app(data_root: str | Path | None = None, *, worker_factory=None,
                manager: JobManager | None = None) -> FastAPI:
-    app = FastAPI(title="MYD Divar Browser Local API", version="0.3.0")
+    root = Path(data_root or default_data_root()).expanduser().resolve()
+    app = FastAPI(title="MYD Divar Browser Local API", version="0.4.0")
     app.add_middleware(LocalOnlyMiddleware)
-    app.state.job_manager = manager or JobManager(data_root or default_data_root(),
-                                                  worker_factory=worker_factory)
+    app.state.job_manager = manager or JobManager(root, worker_factory=worker_factory)
+    app.state.profiles = ProfileRegistry(root)
+    static_dir = Path(__file__).with_name("static")
+    app.mount("/static", StaticFiles(directory=static_dir), name="static")
+
+    @app.get("/")
+    def home():
+        return FileResponse(static_dir / "index.html")
 
     @app.get("/api/health")
     def health():
-        return {"ok": True, "service": "myd-divar-browser", "platform": "windows-local"}
+        return {"ok": True, "service": "myd-divar-browser", "platform": "windows-local", "version": app.version}
 
     @app.get("/api/jobs")
     def list_jobs(limit: int = 50):
@@ -52,7 +62,12 @@ def create_app(data_root: str | Path | None = None, *, worker_factory=None,
     @app.post("/api/jobs", status_code=201)
     def start_job(request: StartJobRequest):
         try:
-            return app.state.job_manager.start(request.model_dump(exclude_none=True))
+            profile = app.state.profiles.get(request.profile_id)
+            payload = request.model_dump(exclude_none=True)
+            payload["_profile_name"] = profile["name"]
+            return app.state.job_manager.start(payload)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
         except (ValueError, RuntimeError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -81,6 +96,105 @@ def create_app(data_root: str | Path | None = None, *, worker_factory=None,
         except RuntimeError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
+    @app.get("/api/profiles")
+    def list_profiles():
+        return app.state.profiles.list()
+
+    @app.post("/api/profiles", status_code=201)
+    def create_profile(request: ProfileCreateRequest):
+        try:
+            return app.state.profiles.create(request.name)
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.patch("/api/profiles/{profile_id}")
+    def rename_profile(profile_id: str, request: ProfileRenameRequest):
+        try:
+            return app.state.profiles.rename(profile_id, request.name)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/profiles/{profile_id}/active")
+    def activate_profile(profile_id: str):
+        try:
+            return app.state.profiles.set_active(profile_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.delete("/api/profiles/{profile_id}")
+    def delete_profile(profile_id: str):
+        manager = app.state.job_manager
+        active_id = manager.active_job_id
+        if active_id:
+            active = manager.store.get(active_id) or {}
+            if (active.get("config") or {}).get("profile_id") == profile_id:
+                raise HTTPException(status_code=409, detail="پروفایل در حال استفاده توسط کار فعال است.")
+        try:
+            return app.state.profiles.delete(profile_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.get("/api/categories")
+    def categories():
+        from categories.registry import CATEGORIES
+        catalog_path = root / "categories" / "dezful.json"
+        catalog = {"available": False, "city": "دزفول", "node_count": 0}
+        if catalog_path.is_file():
+            try:
+                from categories.catalog import load_catalog
+                loaded = load_catalog(catalog_path)
+                catalog = {"available": True, "city": loaded.get("city"), "node_count": len(loaded.get("nodes", []))}
+            except (OSError, ValueError):
+                catalog["invalid"] = True
+        return {"registry": CATEGORIES, "catalog": catalog}
+
+    def profile_paths(profile_id):
+        try:
+            app.state.profiles.get(profile_id)
+            return app.state.job_manager.paths.profile(profile_id)
+        except (KeyError, ValueError) as exc:
+            raise HTTPException(status_code=404, detail="پروفایل پیدا نشد.") from exc
+
+    @app.get("/api/results")
+    def results(profile_id: str = "default", limit: int = 100):
+        paths = profile_paths(profile_id)
+        if not paths.details.is_file():
+            return {"items": [], "total": 0}
+        records = []
+        with paths.details.open("r", encoding="utf-8") as stream:
+            for line in stream:
+                if not line.strip():
+                    continue
+                try:
+                    value = json.loads(line)
+                    if isinstance(value, dict):
+                        records.append(value)
+                except json.JSONDecodeError:
+                    continue
+        bounded = max(1, min(500, limit))
+        return {"items": list(reversed(records[-bounded:])), "total": len(records)}
+
+    @app.get("/api/exports/jsonl")
+    def export_jsonl(profile_id: str = "default"):
+        paths = profile_paths(profile_id)
+        if not paths.details.is_file():
+            raise HTTPException(status_code=404, detail="فایل JSONL هنوز ایجاد نشده است.")
+        return FileResponse(paths.details, media_type="application/x-ndjson",
+                            filename="myd-" + profile_id + "-ads.jsonl")
+
+    @app.get("/api/exports/excel")
+    def export_excel(profile_id: str = "default"):
+        paths = profile_paths(profile_id)
+        if not paths.excel_export.is_file():
+            raise HTTPException(status_code=404, detail="فایل Excel هنوز ایجاد نشده است.")
+        return FileResponse(paths.excel_export,
+                            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            filename="myd-" + profile_id + "-ads.xlsx")
+
     @app.websocket("/api/events")
     async def events_socket(websocket: WebSocket, after: int = 0, job_id: str | None = None):
         await websocket.accept()
@@ -94,5 +208,4 @@ def create_app(data_root: str | Path | None = None, *, worker_factory=None,
                 await asyncio.sleep(0.35)
         except WebSocketDisconnect:
             return
-
     return app
