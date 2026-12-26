@@ -35,6 +35,17 @@ class WebUiApiTests(unittest.TestCase):
         self.assertIn('button.dataset.categoryVerified!=="true"', script)
         self.assertIn('command("run_filter",value)', script)
 
+    def test_filter_worker_extracts_details_after_successful_collection_and_ui_refreshes_results(self):
+        root = Path(__file__).parents[1]
+        worker = (root / "browser" / "worker.py").read_text(encoding="utf-8")
+        script = (root / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn('collected = self.collect(spec["target_count"])', worker)
+        self.assertIn('if collected and self.ads', worker)
+        self.assertIn('self.extract_details()', worker)
+        self.assertIn('["detail_progress","details_stopped","collection_complete"].includes(e.kind)', script)
+        self.assertIn('loadResults().catch(()=>{})', script)
+        self.assertIn('loadResults().catch(()=>{})},5000)', script)
+
     def test_profile_lifecycle_isolated_from_legacy_manifest(self):
         legacy = self.root / "profiles.json"
         legacy.write_text(json.dumps({"version": 1, "active_profile_id": "default",
