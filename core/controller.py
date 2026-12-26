@@ -1,45 +1,46 @@
-"""Application-facing facade coordinating queues and background tasks."""
+"""Backward-compatible Tkinter facade over the platform-neutral service."""
 from __future__ import annotations
 
-import queue
-
-from core.events import WorkerCommand, WorkerDecision
-from core.tasks import TaskManager
+from browser.worker import BrowserWorker
+from core.services import ApplicationService
 
 
 class ApplicationController:
-    """Coordinates UI commands, worker events, and the single background task."""
+    """Preserves the legacy controller API while delegating orchestration."""
 
-    def __init__(self, worker_factory=None):
-        if worker_factory is None:
-            from browser.worker import BrowserWorker
-            worker_factory = BrowserWorker
-        self.events = queue.Queue()
-        self.commands = queue.Queue()
-        self.decisions = queue.Queue()
-        self.tasks = TaskManager(self.events, self.commands, self.decisions)
-        self.worker_factory = worker_factory
+    def __init__(self, worker_factory=None, *, service=None):
+        factory = worker_factory or BrowserWorker
+        self.service = service or ApplicationService(factory)
+        self.events = self.service.events
+        self.commands = self.service.commands
+        self.decisions = self.service.decisions
+        self.tasks = self.service.tasks
+        self.worker_factory = factory
 
     @property
     def worker(self):
-        return self.tasks.worker
+        return self.service.worker
 
     @property
     def thread(self):
-        return self.tasks.thread
+        return self.service.thread
 
     @property
     def is_running(self):
-        return self.tasks.is_running
+        return self.service.is_running
 
     def start(self, config):
-        return self.tasks.start(self.worker_factory, config)
+        return self.service.start(config)
 
     def stop(self):
-        return self.tasks.stop()
+        return self.service.stop()
 
     def command(self, *parts):
-        self.commands.put(WorkerCommand(parts[0], parts[1] if len(parts) > 1 else None))
+        if not parts:
+            raise ValueError("فرمان نمی‌تواند خالی باشد.")
+        self.service.command(parts[0], parts[1] if len(parts) > 1 else None)
 
     def decision(self, *parts):
-        self.decisions.put(WorkerDecision(parts[0], parts[1] if len(parts) > 1 else None))
+        if not parts:
+            raise ValueError("تصمیم نمی‌تواند خالی باشد.")
+        self.service.decision(parts[0], parts[1] if len(parts) > 1 else None)
