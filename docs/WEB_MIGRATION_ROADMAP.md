@@ -25,11 +25,16 @@
 
 ## فاز W1 — جداسازی هسته دامنه از رابط و سیستم‌عامل
 
-- [ ] تعریف قراردادهای domain و service؛ حذف importهای Tkinter از لایه‌های غیر UI.
-- [ ] تزریق مسیرهای داده، repositoryها، clock و browser adapter.
-- [ ] استخراج task orchestration از ApplicationController فعلی.
-- [ ] حفظ سازگاری facadeهای نسخه Tkinter تا پایان مهاجرت.
-- [ ] تست رگرسیون کامل قابلیت‌های فعلی.
+**وضعیت: پیاده‌سازی انجام شد؛ تأیید نهایی منوط به CI این commit است.**
+
+- [x] تعریف قراردادهای domain و service مستقل از Tkinter.
+- [x] تزریق مسیرهای داده، history repository، clock و browser adapter در worker.
+- [x] استخراج task orchestration به `ApplicationService`.
+- [x] حفظ `ApplicationController` به‌عنوان facade سازگار Tkinter.
+- [x] افزودن تست مستقل lifecycle و جداسازی مسیرهای داده.
+- [ ] اجرای regression suite و بررسی نتیجه CI.
+
+جزئیات: [W1_CORE_EXTRACTION.md](W1_CORE_EXTRACTION.md).
 
 ## فاز W2 — امکان‌سنجی مستقل Browser Adapter
 
