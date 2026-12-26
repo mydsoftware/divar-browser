@@ -34,3 +34,5 @@ $("profileSelect").onchange=()=>loadResults().catch(e=>notify(e.message));
 $("jsonExport").onclick=()=>window.location.href="/api/exports/jsonl?profile_id="+encodeURIComponent($("profileSelect").value);
 $("excelExport").onclick=()=>window.location.href="/api/exports/excel?profile_id="+encodeURIComponent($("profileSelect").value);
 refresh().catch(e=>notify(e.message));setInterval(()=>{health();loadJobs().catch(()=>{})},5000);
+
+$("keywordBatchBtn").onclick=async()=>{const terms=$("keywords").value.split(/[،,\n]/).map(x=>x.trim()).filter(Boolean);if(!activeJob){notify("ابتدا کار جدید را شروع کنید و منتظر آماده‌شدن مرورگر بمانید.");return}if(!terms.length){notify("حداقل یک کلمه کلیدی وارد کنید.");return}if(terms.length>50){notify("حداکثر ۵۰ کلمه کلیدی در هر نوبت مجاز است.");return}let accepted=0;for(const term of terms){try{await command("keyword_search",{keyword:term,target_count:Number($("maxAds").value)});accepted++}catch(err){notify("صف پس از "+fa(accepted)+" عبارت متوقف شد: "+err.message);break}}if(accepted)notify(fa(accepted)+" جست‌وجو به ترتیب به صف اضافه شد.")};
