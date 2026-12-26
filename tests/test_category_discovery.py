@@ -86,6 +86,10 @@ class CategoryDiscoveryTests(unittest.TestCase):
         errors = validate_catalog(catalog)
         self.assertTrue(any("عمق واقعی درخت" in error for error in errors))
 
+    def test_category_discovery_default_depth_matches_complete_catalog(self):
+        discovery = CategoryDiscovery(FakePage({}), "dezful")
+        self.assertEqual(discovery.max_depth, 9)
+
     def test_city_landing_waits_for_lazy_category_navigation(self):
         page = DynamicNavigationPage()
         links = _category_links_from_page(
