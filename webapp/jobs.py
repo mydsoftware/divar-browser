@@ -224,14 +224,19 @@ class JobManager:
         elif kind == "operation_started":
             self.store.update_operation(job_id, "running", (value or {}).get("command") or command)
         elif kind == "collection_complete":
-            next_status = "running" if command in {"run_filter", "keyword_search"} else "completed"
-            self.store.update_operation(job_id, next_status)
-        elif kind == "details_complete":
+            self.store.update_operation(job_id, "completed")
+        elif kind == "details_started":
+            self.store.update_operation(job_id, "running")
+        elif kind in {"operation_finished", "details_complete"}:
             self.store.update_operation(job_id, "completed")
         elif kind in {"collection_stopped", "details_stopped"}:
             self.store.update_operation(job_id, "stopped")
         elif kind == "error":
             self.store.update_operation(job_id, "failed")
+        elif kind == "job_finished":
+            if current.get("operation_status") in {"queued", "running"}:
+                final = (value or {}).get("status")
+                self.store.update_operation(job_id, "stopped" if final == "stopped" else "failed" if final == "failed" else "completed")
 
     def command(self, job_id: str, kind: str, value: Any = None):
         if kind not in ALLOWED_COMMANDS:
