@@ -68,7 +68,9 @@ class JobStoreTests(unittest.TestCase):
 class JobApiTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.client = TestClient(create_app(self.tmp.name, worker_factory=FakeWorker), base_url="http://127.0.0.1:8765")
+        self.client = TestClient(create_app(self.tmp.name, worker_factory=FakeWorker,
+                                            catalog_root=Path(__file__).resolve().parents[1]),
+                                  base_url="http://127.0.0.1:8765")
 
     def tearDown(self):
         manager = self.client.app.state.job_manager
