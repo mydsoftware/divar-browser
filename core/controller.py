@@ -1,7 +1,6 @@
 """Backward-compatible Tkinter facade over the platform-neutral service."""
 from __future__ import annotations
 
-from browser.worker import BrowserWorker
 from core.services import ApplicationService
 
 
@@ -9,7 +8,10 @@ class ApplicationController:
     """Preserves the legacy controller API while delegating orchestration."""
 
     def __init__(self, worker_factory=None, *, service=None):
-        factory = worker_factory or BrowserWorker
+        factory = worker_factory
+        if service is None and factory is None:
+            from browser.worker import BrowserWorker
+            factory = BrowserWorker
         self.service = service or ApplicationService(factory)
         self.events = self.service.events
         self.commands = self.service.commands
