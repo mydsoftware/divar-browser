@@ -1,0 +1,3473 @@
+{
+  "schema_version": 1,
+  "source": "divar_visible_navigation",
+  "city": "dezful",
+  "start_url": "https://divar.ir/s/dezful",
+  "generated_at": "2026-12-24T09:47:52.403776+00:00",
+  "complete": true,
+  "stopped_reason": null,
+  "limits": {
+    "max_pages": 300,
+    "max_depth": 8,
+    "delay_seconds": 1.5
+  },
+  "summary": {
+    "discovered": 236,
+    "root_categories": 10,
+    "verified": 236,
+    "leaves": 72,
+    "failed": 0,
+    "visited_pages": 237,
+    "unverified": 0
+  },
+  "nodes": [
+    {
+      "id": "dezful.electronic-devices",
+      "title": "کالای دیجیتال",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/electronic-devices",
+      "parent_id": null,
+      "depth": 1,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.mobile-tablet",
+        "dezful.computers",
+        "dezful.game-consoles",
+        "dezful.video-audio-device",
+        "dezful.telephone"
+      ],
+      "page_title": "خرید و فروش انواع لوازم الکترونیک نو و دسته دوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.entertainment",
+      "title": "سرگرمی و فراغت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/entertainment",
+      "parent_id": null,
+      "depth": 1,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.ticket",
+        "dezful.tours",
+        "dezful.bike-skate-scooter",
+        "dezful.publication",
+        "dezful.pets-animals",
+        "dezful.collecting",
+        "dezful.musical-instruments",
+        "dezful.sport-entertainment",
+        "dezful.game-and-toys"
+      ],
+      "page_title": "سرگرمی و تفریحات در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.home-kitchen",
+      "title": "خانه و آشپزخانه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/home-kitchen",
+      "parent_id": null,
+      "depth": 1,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.appliance",
+        "dezful.kitchen-utensils",
+        "dezful.food-and-drink",
+        "dezful.sewing-knitting",
+        "dezful.furniture-wood",
+        "dezful.home-lighting",
+        "dezful.carpet-moquette",
+        "dezful.sleep-goods",
+        "dezful.decoration",
+        "dezful.ventilation-cooling-heating",
+        "dezful.washing-cleaning",
+        "dezful.bathrooms"
+      ],
+      "page_title": "خرید و فروش بهترین لوازم خانه و آشپزخانه در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.jobs",
+      "title": "استخدام و کاریابی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/jobs",
+      "parent_id": null,
+      "depth": 1,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.administrative-jobs",
+        "dezful.janitorial-jobs",
+        "dezful.architect-jobs",
+        "dezful.service-jobs",
+        "dezful.it-computer-jobs",
+        "dezful.finance-legal-jobs",
+        "dezful.marketing-jobs",
+        "dezful.technical-jobs",
+        "dezful.teaching-jobs",
+        "dezful.transport-delivery-jobs",
+        "dezful.health-beauty-jobs",
+        "dezful.art-media-jobs"
+      ],
+      "page_title": "آخرین آگهی‌های استخدامی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.personal-goods",
+      "title": "وسایل شخصی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/personal-goods",
+      "parent_id": null,
+      "depth": 1,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.apparel",
+        "dezful.accessories",
+        "dezful.beauty-and-personal-care",
+        "dezful.child-products",
+        "dezful.child-apparel",
+        "dezful.stationery"
+      ],
+      "page_title": "خرید و فروش لوازم شخصی نو و دست دوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.real-estate",
+      "title": "املاک",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/real-estate",
+      "parent_id": null,
+      "depth": 1,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.rent-residential",
+        "dezful.buy-residential",
+        "dezful.buy-commercial-property",
+        "dezful.rent-commercial-property",
+        "dezful.real-estate-services",
+        "dezful.rent-temporary"
+      ],
+      "page_title": "بهترین آگهی‌های خرید، فروش و اجاره املاک در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.services",
+      "title": "خدمات",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/services",
+      "parent_id": null,
+      "depth": 1,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.vehicles-services",
+        "dezful.catering-services",
+        "dezful.technology-services",
+        "dezful.financial-services",
+        "dezful.transport-logistic-services",
+        "dezful.craft-skill-services",
+        "dezful.beauty-services",
+        "dezful.cleaning-services",
+        "dezful.gardening-services",
+        "dezful.teaching-services"
+      ],
+      "page_title": "خدمات پذیرایی، آرایشی، حمل و نقل و ... در دزفول با بهترین قیمت | دیوار"
+    },
+    {
+      "id": "dezful.social-services",
+      "title": "اجتماعی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/social-services",
+      "parent_id": null,
+      "depth": 1,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.event",
+        "dezful.voluntary",
+        "dezful.missing"
+      ],
+      "page_title": "بهترین خدمات اجتماعی و خیریه در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.tools-materials-equipment",
+      "title": "تجهیزات و صنعتی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/tools-materials-equipment",
+      "parent_id": null,
+      "depth": 1,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.building-equipment",
+        "dezful.toolbox",
+        "dezful.industrial-machinery",
+        "dezful.work-equipment",
+        "dezful.wholesale"
+      ],
+      "page_title": "خرید و فروش ابزارآلات و تجهیزات صنعتی نو و دست دوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.vehicles",
+      "title": "وسایل نقلیه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/vehicles",
+      "parent_id": null,
+      "depth": 1,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.auto",
+        "dezful.motorcycles",
+        "dezful.car-accessories",
+        "dezful.boat"
+      ],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.accessories",
+      "title": "زیورآلات و اکسسوری",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/accessories",
+      "parent_id": "dezful.personal-goods",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.watches"
+      ],
+      "page_title": "خرید و فروش اکسسوری زنانه و مردانه با بهترین قیمت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.administrative-jobs",
+      "title": "اداری و مدیریت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/administrative-jobs",
+      "parent_id": "dezful.jobs",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "آخرین ‌آگهی‌های استخدام مدیریت و اداری در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.apparel",
+      "title": "کیف، کفش، لباس",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/apparel",
+      "parent_id": "dezful.personal-goods",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.bag-shoes-belt"
+      ],
+      "page_title": "خرید و فروش انواع البسه نو و دست دوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.appliance",
+      "title": "لوازم خانگی برقی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/appliance",
+      "parent_id": "dezful.home-kitchen",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.refrigerator-freezer"
+      ],
+      "page_title": "خرید و فروش لوازم خانگی برقی نو و دسته دوم با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.architect-jobs",
+      "title": "معماری، عمران و ساختمانی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/architect-jobs",
+      "parent_id": "dezful.jobs",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "آخرین آگهی‌های استخدام مهندسین عمران و معماری در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.art-media-jobs",
+      "title": "هنری و رسانه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/art-media-jobs",
+      "parent_id": "dezful.jobs",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "آخرین آگهی‌های استخدام در حوزه هنری و رسانه در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.auto",
+      "title": "خودرو",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/auto",
+      "parent_id": "dezful.vehicles",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.car"
+      ],
+      "page_title": "خرید و فروش ماشین سنگین، سواری، اجاره ای و کلاسیک در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.bathrooms",
+      "title": "حمام و سرویس بهداشتی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/bathrooms",
+      "parent_id": "dezful.home-kitchen",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.bathroom-accessories"
+      ],
+      "page_title": "خرید لوازم حمام و سرویس بهداشتی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.beauty-and-personal-care",
+      "title": "آرایشی، بهداشتی، درمانی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/beauty-and-personal-care",
+      "parent_id": "dezful.personal-goods",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش لوازم آرایشی و بهداشتی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.beauty-services",
+      "title": "زیبایی و سلامت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/beauty-services",
+      "parent_id": "dezful.services",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خدمات آرایشگری، زیبایی و سلامت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.bike-skate-scooter",
+      "title": "دوچرخه، اسکیت، اسکوتر",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/bike-skate-scooter",
+      "parent_id": "dezful.entertainment",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش دوچرخه، اسکیت و اسکوتر در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.boat",
+      "title": "قایق و سایر وسایل نقلیه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/boat",
+      "parent_id": "dezful.vehicles",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "بهترین قیمت و انواع قایق (موتوری، تفریحی، لنج و ...) و لوازم جانبی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.building-equipment",
+      "title": "مصالح و تجهیزات ساختمان",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/building-equipment",
+      "parent_id": "dezful.tools-materials-equipment",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش مصالح و تجهیزات ساختمان در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.buy-commercial-property",
+      "title": "فروش اداری و تجاری",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/buy-commercial-property",
+      "parent_id": "dezful.real-estate",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.buy-office"
+      ],
+      "page_title": "فرصت‌های ویژه خرید و فروش املاک اداری و تجاری در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.buy-residential",
+      "title": "فروش مسکونی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/buy-residential",
+      "parent_id": "dezful.real-estate",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.buy-apartment"
+      ],
+      "page_title": "خرید و فروش بهترین املاک مسکونی، خانه و آپارتمان در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.car-accessories",
+      "title": "قطعات یدکی و لوازم جانبی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/car-accessories",
+      "parent_id": "dezful.vehicles",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "فروش و خرید لوازم جانبی و قطعات یدکی خودرو در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.carpet-moquette",
+      "title": "فرش، گلیم، موکت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/carpet-moquette",
+      "parent_id": "dezful.home-kitchen",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.carpet"
+      ],
+      "page_title": "فرش، گلیم و موکت نو و دسته دوم با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.catering-services",
+      "title": "پذیرایی، مراسم",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/catering-services",
+      "parent_id": "dezful.services",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خدمات پذیرایی، عقد و مراسم عروسی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.child-apparel",
+      "title": "کفش و لباس بچه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/child-apparel",
+      "parent_id": "dezful.personal-goods",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "انواع لباس بچه گانه با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.child-products",
+      "title": "وسایل بچه و اسباب‌بازی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/child-products",
+      "parent_id": "dezful.personal-goods",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.child-toys"
+      ],
+      "page_title": "خرید و فروش وسایل و اسباب بازی کودک و نوزاد در دزفول |دیوار"
+    },
+    {
+      "id": "dezful.cleaning-services",
+      "title": "نظافت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/cleaning-services",
+      "parent_id": "dezful.services",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خدمات نظافت منزل و قالیشویی با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.collecting",
+      "title": "کلکسیون و سرگرمی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/collecting",
+      "parent_id": "dezful.entertainment",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.stamp-coin-collecting"
+      ],
+      "page_title": "خرید و فروش انواع کلکسیون‌ در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.computers",
+      "title": "رایانه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/computers",
+      "parent_id": "dezful.electronic-devices",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.laptop-notebook-macbook"
+      ],
+      "page_title": "خرید و فروش انواع کامپیوتر و لوازم جانبی نو و دست دوم را در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.craft-skill-services",
+      "title": "پیشه و مهارت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/craft-skill-services",
+      "parent_id": "dezful.services",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خدمات جوشکاری، نقاشی ساختمان و تعمیرات منزل با بهترین کیفیت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.decoration",
+      "title": "لوازم دکوری و تزئینی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/decoration",
+      "parent_id": "dezful.home-kitchen",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.curtains-table-cover"
+      ],
+      "page_title": "لوازم دکوری و تزئینی نو و دسته دوم با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.event",
+      "title": "رویداد",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/event",
+      "parent_id": "dezful.social-services",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.auction"
+      ],
+      "page_title": "جستجوی رویدادهای جذاب در دزفول |دیوار"
+    },
+    {
+      "id": "dezful.finance-legal-jobs",
+      "title": "مالی، حسابداری، حقوقی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/finance-legal-jobs",
+      "parent_id": "dezful.jobs",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "آخرین آگهی استخدامی مالی و حقوقی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.financial-services",
+      "title": "مالی، حقوقی و اداری",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/financial-services",
+      "parent_id": "dezful.services",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خدمات مالی، حقوقی و اداری شامل حسابداری، وکالت، بیمه و مالیات در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.food-and-drink",
+      "title": "خوردنی و آشامیدنی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/food-and-drink",
+      "parent_id": "dezful.home-kitchen",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.furniture-wood",
+      "title": "مبلمان و صنایع چوب",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/furniture-wood",
+      "parent_id": "dezful.home-kitchen",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.furniture"
+      ],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.game-and-toys",
+      "title": "اسباب‌‌بازی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/game-and-toys",
+      "parent_id": "dezful.entertainment",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش اسباب بازی‌ در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.game-consoles",
+      "title": "کنسول، بازی ویدئویی و آنلاین",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/game-consoles",
+      "parent_id": "dezful.electronic-devices",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش انواع کنسول بازی نو و دست دوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.gardening-services",
+      "title": "باغبانی و درختکاری",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/gardening-services",
+      "parent_id": "dezful.services",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "بهترین خدمات باغبانی، درختکاری و گل‌کاری در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.health-beauty-jobs",
+      "title": "درمانی، زیبایی، بهداشتی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/health-beauty-jobs",
+      "parent_id": "dezful.jobs",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "آخرین آگهی‌های استخدام در حوزه سلامت و زیبایی دزفول | دیوار"
+    },
+    {
+      "id": "dezful.home-lighting",
+      "title": "نور و روشنایی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/home-lighting",
+      "parent_id": "dezful.home-kitchen",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.chandeliers"
+      ],
+      "page_title": "خرید و فروش وسایل نور و روشنایی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.industrial-machinery",
+      "title": "ماشین‌آلات صنعتی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/industrial-machinery",
+      "parent_id": "dezful.tools-materials-equipment",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش ماشین آلات صنعتی نو و دسته دوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.it-computer-jobs",
+      "title": "رایانه و فناوری اطلاعات",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/it-computer-jobs",
+      "parent_id": "dezful.jobs",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "آخرین آگهی‌های استخدام حوزه فناوری اطلاعات و برنامه نویسی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.janitorial-jobs",
+      "title": "سرایداری و نظافت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/janitorial-jobs",
+      "parent_id": "dezful.jobs",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "آخرین آگهی های استخدام کارگران ساده و خدماتی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.kitchen-utensils",
+      "title": "ظروف و لوازم آشپزخانه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/kitchen-utensils",
+      "parent_id": "dezful.home-kitchen",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.tablecloths"
+      ],
+      "page_title": "خرید و فروش بهترین ظروف و لوازم آشپزخانه در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.marketing-jobs",
+      "title": "بازاریابی و فروش",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/marketing-jobs",
+      "parent_id": "dezful.jobs",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "آخرین آگهی‌های استخدام بازاریاب و کارشناس فروش در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.missing",
+      "title": "گم‌شده‌ها",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/missing",
+      "parent_id": "dezful.social-services",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.lost-animals"
+      ],
+      "page_title": "لیست اشیاء، افراد و حیوانات گم شده در دزفول |دیوار"
+    },
+    {
+      "id": "dezful.mobile-tablet",
+      "title": "موبایل و تبلت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/mobile-tablet",
+      "parent_id": "dezful.electronic-devices",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.mobile-phones"
+      ],
+      "page_title": "خرید و فروش انواع موبایل و تبلت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.motorcycles",
+      "title": "موتورسیکلت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/motorcycles",
+      "parent_id": "dezful.vehicles",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش موتور سیکلت با بهترین قیمت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.musical-instruments",
+      "title": "آلات موسیقی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/musical-instruments",
+      "parent_id": "dezful.entertainment",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.guitars"
+      ],
+      "page_title": "خرید و فروش آلات موسیقی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.pets-animals",
+      "title": "حیوانات",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/pets-animals",
+      "parent_id": "dezful.entertainment",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.cats"
+      ],
+      "page_title": "فروش و خرید انواع حیوانات خانگی و دام در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.publication",
+      "title": "کتاب و مجله",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/publication",
+      "parent_id": "dezful.entertainment",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.educational-book"
+      ],
+      "page_title": "خرید و فروش کتاب و مجله‌های نو و دست‌دوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.real-estate-services",
+      "title": "پروژه‌های ساخت‌وساز",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/real-estate-services",
+      "parent_id": "dezful.real-estate",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.contribution-construction"
+      ],
+      "page_title": "خدمات جامع املاک و مسکن، آژانس های معتبر و پروژه های ساختمانی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.rent-commercial-property",
+      "title": "اجارهٔ اداری و تجاری",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/rent-commercial-property",
+      "parent_id": "dezful.real-estate",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.rent-office"
+      ],
+      "page_title": "رهن و اجاره انواع املاک اداری و تجاری در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.rent-residential",
+      "title": "اجارهٔ مسکونی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/rent-residential",
+      "parent_id": "dezful.real-estate",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.rent-apartment"
+      ],
+      "page_title": "رهن و اجاره انواع املاک مسکونی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.rent-temporary",
+      "title": "اجارهٔ کوتاه‌مدت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/rent-temporary",
+      "parent_id": "dezful.real-estate",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.rent-temporary-suite-apartment"
+      ],
+      "page_title": "اجاره روزانه و کوتاه مدت انواع املاک در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.service-jobs",
+      "title": "خدمات فروشگاه و رستوران",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/service-jobs",
+      "parent_id": "dezful.jobs",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "آخرین آگهی‌های استخدام در رستوران و کافی شاپ در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.sewing-knitting",
+      "title": "خیاطی و بافتنی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/sewing-knitting",
+      "parent_id": "dezful.home-kitchen",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.sewing-machine"
+      ],
+      "page_title": "خرید و فروش لوازم خیاطی و بافتنی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.sleep-goods",
+      "title": "تشک، روتختی، رختخواب",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/sleep-goods",
+      "parent_id": "dezful.home-kitchen",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.bed-pillow-blanket"
+      ],
+      "page_title": "خرید و فروش تشک، روتختی و رختخواب نو و دسته دوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.sport-entertainment",
+      "title": "ورزش و تناسب اندام",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/sport-entertainment",
+      "parent_id": "dezful.entertainment",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.ball-sports"
+      ],
+      "page_title": "خرید و فروش تجهزات ورزش و تناسب اندام در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.stationery",
+      "title": "لوازم التحریر",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/stationery",
+      "parent_id": "dezful.personal-goods",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش لوازم تحریر، خودکار، دفتر و ... با بهترین قیمت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.teaching-jobs",
+      "title": "آموزشی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/teaching-jobs",
+      "parent_id": "dezful.jobs",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "آخرین آگهی‌های استخدام مدرس و مربی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.teaching-services",
+      "title": "آموزشی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/teaching-services",
+      "parent_id": "dezful.services",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "کلاس‌ها و دوره‌های آموزشی متنوع در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.technical-jobs",
+      "title": "صنعتی، فنی، مهندسی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/technical-jobs",
+      "parent_id": "dezful.jobs",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "آخرین آگهی‌های استخدام برای نیروهای فنی و مهندسی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.technology-services",
+      "title": "رایانه‌ای و موبایل",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/technology-services",
+      "parent_id": "dezful.services",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.telephone",
+      "title": "تلفن رومیزی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/telephone",
+      "parent_id": "dezful.electronic-devices",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید بهترین گوشی های تلفن ثابت و بی سیم در دزفول با قیمت مناسب | دیوار"
+    },
+    {
+      "id": "dezful.ticket",
+      "title": "بلیت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/ticket",
+      "parent_id": "dezful.entertainment",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.concert-ticket"
+      ],
+      "page_title": "خرید و فروش بلیط در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.toolbox",
+      "title": "ابزارآلات",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/toolbox",
+      "parent_id": "dezful.tools-materials-equipment",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش ابزارآلات نو و دسته دوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.tours",
+      "title": "تور و چارتر",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/tours",
+      "parent_id": "dezful.entertainment",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش بلیط تور و چارتر در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.transport-delivery-jobs",
+      "title": "حمل و نقل",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/transport-delivery-jobs",
+      "parent_id": "dezful.jobs",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "آخرین آگهی‌های استخدام حمل و نقل در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.transport-logistic-services",
+      "title": "حمل و نقل",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/transport-logistic-services",
+      "parent_id": "dezful.services",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خدمات باربری و حمل بار در دزفول با قیمت مناسب | دیوار"
+    },
+    {
+      "id": "dezful.vehicles-services",
+      "title": "خودرو و موتورسیکلت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/vehicles-services",
+      "parent_id": "dezful.services",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خدمات حرفه‌ای تعمیر و نگهداری خودرو و موتورسیکلت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.ventilation-cooling-heating",
+      "title": "تهویه، سرمایش، گرمایش",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/ventilation-cooling-heating",
+      "parent_id": "dezful.home-kitchen",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.water-heater-package-radiator"
+      ],
+      "page_title": "خرید و فروش سیستم‌های تهویه، سرمایش و گرمایش در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.video-audio-device",
+      "title": "صوتی و تصویری",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/video-audio-device",
+      "parent_id": "dezful.electronic-devices",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.film-music"
+      ],
+      "page_title": "لوازم صوتی و تصویری نو و دست دوم با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.voluntary",
+      "title": "داوطلبانه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/voluntary",
+      "parent_id": "dezful.social-services",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.ride-sharing"
+      ],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.washing-cleaning",
+      "title": "شست‌وشو و نظافت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/washing-cleaning",
+      "parent_id": "dezful.home-kitchen",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.detergent-tissue"
+      ],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.wholesale",
+      "title": "عمده‌فروشی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/wholesale",
+      "parent_id": "dezful.tools-materials-equipment",
+      "depth": 2,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید عمده‌ در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.work-equipment",
+      "title": "تجهیزات کسب‌وکار",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/work-equipment",
+      "parent_id": "dezful.tools-materials-equipment",
+      "depth": 2,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.medical-equipment"
+      ],
+      "page_title": "خرید و فروش تجهیزات نو و کارکرده در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.auction",
+      "title": "حراج",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/auction",
+      "parent_id": "dezful.event",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.seminars-conference"
+      ],
+      "page_title": "حراج لوازم و وسایل نو و کارکرده با قیمت‌های مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.bag-shoes-belt",
+      "title": "کیف، کفش، کمربند",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/bag-shoes-belt",
+      "parent_id": "dezful.apparel",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.clothing"
+      ],
+      "page_title": "خرید و فروش کیف، کفش و کمربند نو و دست دوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.ball-sports",
+      "title": "ورزش‌های توپی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/ball-sports",
+      "parent_id": "dezful.sport-entertainment",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.mountaineering-camping"
+      ],
+      "page_title": "خرید و فروش وسایل و تجهیزات ورزش‌های توپی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.bathroom-accessories",
+      "title": "لوازم حمام",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/bathroom-accessories",
+      "parent_id": "dezful.bathrooms",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.wc-accessories"
+      ],
+      "page_title": "خرید و فروش لوازم حمام نو و کارکرده با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.bed-pillow-blanket",
+      "title": "رختخواب، بالش، پتو",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/bed-pillow-blanket",
+      "parent_id": "dezful.sleep-goods",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.mattress"
+      ],
+      "page_title": "خرید و فروش رختخواب، بالش و پتو نو و دسته دوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.buy-apartment",
+      "title": "آپارتمان",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/buy-apartment",
+      "parent_id": "dezful.buy-residential",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.buy-villa"
+      ],
+      "page_title": "خرید و فروش آپارتمان، پنت هاوس و برج در دزفول با بهترین قیمت | دیوار"
+    },
+    {
+      "id": "dezful.buy-office",
+      "title": "دفتر کار، اتاق اداری، مطب",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/buy-office",
+      "parent_id": "dezful.buy-commercial-property",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.buy-store"
+      ],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.car",
+      "title": "سواری و وانت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/car",
+      "parent_id": "dezful.auto",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.rental-car"
+      ],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.carpet",
+      "title": "فرش",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/carpet",
+      "parent_id": "dezful.carpet-moquette",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.pictorial-carpet"
+      ],
+      "page_title": "فرش نو و دسته دوم با قیمت در دزفول و حومه | دیوار"
+    },
+    {
+      "id": "dezful.cats",
+      "title": "گربه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/cats",
+      "parent_id": "dezful.pets-animals",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.rodents"
+      ],
+      "page_title": "خرید، فروش و واگذاری گربه های خانگی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.chandeliers",
+      "title": "لوستر و چراغ آویز",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/chandeliers",
+      "parent_id": "dezful.home-lighting",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.lampshade"
+      ],
+      "page_title": "خرید و فروش لوستر و چراغ آویز با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.child-toys",
+      "title": "اسباب‌بازی بچه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/child-toys",
+      "parent_id": "dezful.child-products",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.stroller"
+      ],
+      "page_title": "خرید و فروش اسباب بازی های کودک و نوجوان با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.concert-ticket",
+      "title": "کنسرت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/concert-ticket",
+      "parent_id": "dezful.ticket",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.theatre-cinema-ticket"
+      ],
+      "page_title": "خرید و فروش بلیط کنسرت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.contribution-construction",
+      "title": "مشارکت در ساخت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/contribution-construction",
+      "parent_id": "dezful.real-estate-services",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.pre-sell-home"
+      ],
+      "page_title": "بهترین فرصت‌ها برای مشارکت در ساخت و فروش ملک و آپارتمان در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.curtains-table-cover",
+      "title": "پرده، رانر، رومیزی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/curtains-table-cover",
+      "parent_id": "dezful.decoration",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.mirror"
+      ],
+      "page_title": "خرید و فروش پرده، رانر و رومیزی نو و دسته دوم با قیمت مناسب در دزفول |دیوار"
+    },
+    {
+      "id": "dezful.detergent-tissue",
+      "title": "مواد شوینده و دستمال کاغذی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/detergent-tissue",
+      "parent_id": "dezful.washing-cleaning",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.cleaning-supplies"
+      ],
+      "page_title": "خرید مواد شوینده و دستمال کاغذی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.educational-book",
+      "title": "آموزشی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/educational-book",
+      "parent_id": "dezful.publication",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.literary-book"
+      ],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.film-music",
+      "title": "فیلم و موسیقی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/film-music",
+      "parent_id": "dezful.video-audio-device",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.camera"
+      ],
+      "page_title": "تنوع بی‌نظیر فیلم و موسیقی را در دیوار دزفول| دیوار"
+    },
+    {
+      "id": "dezful.furniture",
+      "title": "مبلمان خانگی و میز عسلی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/furniture",
+      "parent_id": "dezful.furniture-wood",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.dining-table"
+      ],
+      "page_title": "خرید و فروش مبلمان خانگی و میز عسلی نو و دست دو در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.guitars",
+      "title": "گیتار، بیس، امپلیفایر",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/guitars",
+      "parent_id": "dezful.musical-instruments",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.wind-instrument"
+      ],
+      "page_title": "خرید و فروش گیتار، بیس و امپلیفایر در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.laptop-notebook-macbook",
+      "title": "رایانه همراه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/laptop-notebook-macbook",
+      "parent_id": "dezful.computers",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.desktop-computer"
+      ],
+      "page_title": "خرید و فروش لپ‌تاپ در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.lost-animals",
+      "title": "حیوانات",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/lost-animals",
+      "parent_id": "dezful.missing",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.lost-objects"
+      ],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.medical-equipment",
+      "title": "پزشکی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/medical-equipment",
+      "parent_id": "dezful.work-equipment",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.store-equipment"
+      ],
+      "page_title": "خرید و فروش تجهیزات پزشکی و دندانپزشکی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.mobile-phones",
+      "title": "موبایل",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/mobile-phones",
+      "parent_id": "dezful.mobile-tablet",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.tablet"
+      ],
+      "page_title": "خرید، فروش و مشاهده قیمت روز گوشی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.refrigerator-freezer",
+      "title": "یخچال و فریزر",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/refrigerator-freezer",
+      "parent_id": "dezful.appliance",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.water-cooler-refinery"
+      ],
+      "page_title": "یخچال و فریزرهای نو و دسته دوم با قیمت مناسب و ارزان در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.rent-apartment",
+      "title": "آپارتمان",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/rent-apartment",
+      "parent_id": "dezful.rent-residential",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.rent-villa"
+      ],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.rent-office",
+      "title": "دفتر کار، اتاق اداری، مطب",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/rent-office",
+      "parent_id": "dezful.rent-commercial-property",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.rent-store"
+      ],
+      "page_title": "اجاره و رهن انواع دفترکار و واحدهای اداری در دزفول |دیوار"
+    },
+    {
+      "id": "dezful.rent-temporary-suite-apartment",
+      "title": "آپارتمان و سوئیت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/rent-temporary-suite-apartment",
+      "parent_id": "dezful.rent-temporary",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.rent-temporary-villa"
+      ],
+      "page_title": "اجاره سوئیت و آپارتمان روزانه در دزفول با بهترین شرایط | دیوار"
+    },
+    {
+      "id": "dezful.ride-sharing",
+      "title": "سفر اشتراکی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/ride-sharing",
+      "parent_id": "dezful.voluntary",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.education-research-partner"
+      ],
+      "page_title": "خدمات سفر اشتراکی بین شهرها در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.sewing-machine",
+      "title": "چرخ خیاطی و ریسندگی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/sewing-machine",
+      "parent_id": "dezful.sewing-knitting",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.sewing-accessories"
+      ],
+      "page_title": "خرید چرخ خیاطی و ریسندگی با بهترین قیمت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.stamp-coin-collecting",
+      "title": "سکه، تمبر، اسکناس",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/stamp-coin-collecting",
+      "parent_id": "dezful.collecting",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.antique-objects"
+      ],
+      "page_title": "بهترین قیمت خرید و فروش سکه، تمبر و اسکناس در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.tablecloths",
+      "title": "سفره، حوله، دستمال آشپزخانه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/tablecloths",
+      "parent_id": "dezful.kitchen-utensils",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.container-organizers"
+      ],
+      "page_title": "خرید و فروش سفره، حوله و دستمال آشپزخانه نو و دسته دوم با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.watches",
+      "title": "ساعت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/watches",
+      "parent_id": "dezful.accessories",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.jewellery"
+      ],
+      "page_title": "خرید و فروش ساعت در دزفول |دیوار"
+    },
+    {
+      "id": "dezful.water-heater-package-radiator",
+      "title": "آبگرمکن، پکیج، شوفاژ",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/water-heater-package-radiator",
+      "parent_id": "dezful.ventilation-cooling-heating",
+      "depth": 3,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.stoves-heaters-fireplaces"
+      ],
+      "page_title": "آبگرمکن، پکیج و شوفاژ نو و کارکرده با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.antique-objects",
+      "title": "اشیاء عتیقه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/antique-objects",
+      "parent_id": "dezful.stamp-coin-collecting",
+      "depth": 4,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش اشیای عتیقه در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.buy-store",
+      "title": "مغازه و غرفه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/buy-store",
+      "parent_id": "dezful.buy-office",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.buy-industrial-agricultural-property"
+      ],
+      "page_title": "خرید و فروش مغازه، سوپرمارکت و رستوران در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.buy-villa",
+      "title": "خانه و ویلا",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/buy-villa",
+      "parent_id": "dezful.buy-apartment",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.buy-old-house"
+      ],
+      "page_title": "بهترین آگهی‌های خرید و فروش ویلا و باغ ویلا در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.camera",
+      "title": "دوربین عکاسی و فیلم‌برداری",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/camera",
+      "parent_id": "dezful.film-music",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.headphone-speaker-microphone"
+      ],
+      "page_title": "دوربین عکاسی و فیلم‌برداری نو و دست دوم با بهترین قیمت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.cleaning-supplies",
+      "title": "لوازم نظافت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/cleaning-supplies",
+      "parent_id": "dezful.detergent-tissue",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.clothes-rack"
+      ],
+      "page_title": "خرید و فروش لوازم نظافت با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.clothing",
+      "title": "لباس",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/clothing",
+      "parent_id": "dezful.bag-shoes-belt",
+      "depth": 4,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش انواع لباس نو و دست دوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.container-organizers",
+      "title": "آب‌چکان و نظم‌دهنده ظروف",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/container-organizers",
+      "parent_id": "dezful.tablecloths",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.pot-kettle"
+      ],
+      "page_title": "خرید و فروش آب‌چکان و نظم‌دهنده ظروف با بهترین قیمت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.desktop-computer",
+      "title": "رایانه رومیزی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/desktop-computer",
+      "parent_id": "dezful.laptop-notebook-macbook",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.computer-parts-accessories"
+      ],
+      "page_title": "خرید و فروش کامپیوترهای نو و کارکرده در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.dining-table",
+      "title": "میز و صندلی غذاخوری",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/dining-table",
+      "parent_id": "dezful.furniture",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.buffet-showcases"
+      ],
+      "page_title": "میز و صندلی غذاخوری نو و کارکرده با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.education-research-partner",
+      "title": "تحقیقاتی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/education-research-partner",
+      "parent_id": "dezful.ride-sharing",
+      "depth": 4,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "آگهی‌های شغلی و پروژه‌های تحقیقاتی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.jewellery",
+      "title": "جواهرات",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/jewellery",
+      "parent_id": "dezful.watches",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.trinket"
+      ],
+      "page_title": "خرید و فروش انواع جواهرات با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.lampshade",
+      "title": "چراغ خواب و آباژور",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/lampshade",
+      "parent_id": "dezful.chandeliers",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.yarn-lights"
+      ],
+      "page_title": "خرید و فروش چراغ خواب و آباژور با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.literary-book",
+      "title": "ادبی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/literary-book",
+      "parent_id": "dezful.educational-book",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.historical-book"
+      ],
+      "page_title": "خرید و فروش کتاب‌های ادبی و شعر در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.lost-objects",
+      "title": "اشیا",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/lost-objects",
+      "parent_id": "dezful.lost-animals",
+      "depth": 4,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "آخرین آگهی‌های اشیا گمشده در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.mattress",
+      "title": "تشک تختخواب",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/mattress",
+      "parent_id": "dezful.bed-pillow-blanket",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.bed-sheet"
+      ],
+      "page_title": "خرید و فروش تشک تختخواب با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.mirror",
+      "title": "آینه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/mirror",
+      "parent_id": "dezful.curtains-table-cover",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.wall-clock"
+      ],
+      "page_title": "خرید آینه‌های نو و دسته دوم با قیمت‌های مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.mountaineering-camping",
+      "title": "کوهنوردی و کمپینگ",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/mountaineering-camping",
+      "parent_id": "dezful.ball-sports",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.water-sports"
+      ],
+      "page_title": "خرید و فروش وسایل کوهنوردی و کمپینگ در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.pictorial-carpet",
+      "title": "تابلو فرش",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/pictorial-carpet",
+      "parent_id": "dezful.carpet",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.rubber-carpet"
+      ],
+      "page_title": "تابلو فرش نو و دست دوم با بهترین قیمت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.pre-sell-home",
+      "title": "پیش‌فروش",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/pre-sell-home",
+      "parent_id": "dezful.contribution-construction",
+      "depth": 4,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.rent-store",
+      "title": "مغازه و غرفه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/rent-store",
+      "parent_id": "dezful.rent-office",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.rent-industrial-agricultural-property"
+      ],
+      "page_title": "اجاره و رهن انواع مغازه و واحد تجاری در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.rent-temporary-villa",
+      "title": "ویلا و باغ",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/rent-temporary-villa",
+      "parent_id": "dezful.rent-temporary-suite-apartment",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.rent-temporary-workspace"
+      ],
+      "page_title": "اجاره ویلا و باغ در دزفول به صورت روزانه و کوتاه مدت | دیوار"
+    },
+    {
+      "id": "dezful.rent-villa",
+      "title": "خانه و ویلا",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/rent-villa",
+      "parent_id": "dezful.rent-apartment",
+      "depth": 4,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "رهن و اجاره ویلا، خانه ویلایی و باغ ویلا در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.rental-car",
+      "title": "اجاره‌ای",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/rental-car",
+      "parent_id": "dezful.car",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.classic-car"
+      ],
+      "page_title": "بهترین گزینه‌های اجاره خودرو و ماشین در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.rodents",
+      "title": "موش و خرگوش",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/rodents",
+      "parent_id": "dezful.cats",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.reptiles"
+      ],
+      "page_title": "خرید، فروش و واگذاری موش، خرگوش مینیاتوری، همستر و خوکچه هندی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.seminars-conference",
+      "title": "گردهمایی و همایش",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/seminars-conference",
+      "parent_id": "dezful.auction",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.events-sports"
+      ],
+      "page_title": "آگهی‌های برگزاری سمینار و همایش در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.sewing-accessories",
+      "title": "لوازم خیاطی و بافتنی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/sewing-accessories",
+      "parent_id": "dezful.sewing-machine",
+      "depth": 4,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش لوازم خیاطی و بافتنی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.store-equipment",
+      "title": "فروشگاه و مغازه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/store-equipment",
+      "parent_id": "dezful.medical-equipment",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.restaurant-equipment"
+      ],
+      "page_title": "خرید و فروش تجهیزات و وسایل فروشگاهی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.stoves-heaters-fireplaces",
+      "title": "بخاری، هیتر، شومینه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/stoves-heaters-fireplaces",
+      "parent_id": "dezful.water-heater-package-radiator",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.water-cooler"
+      ],
+      "page_title": "خرید و فروش بخاری، هیتر و شومینه نو و کارکرده با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.stroller",
+      "title": "کالسکه و لوازم جانبی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/stroller",
+      "parent_id": "dezful.child-toys",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.child-furniture"
+      ],
+      "page_title": "خرید و فروش انواع کالسکه کودک و دوقلو در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.tablet",
+      "title": "تبلت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/tablet",
+      "parent_id": "dezful.mobile-phones",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.mobile-tablet-accessories"
+      ],
+      "page_title": "خرید، فروش و مشاهده قیمت روز تبلت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.theatre-cinema-ticket",
+      "title": "تئاتر و سینما",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/theatre-cinema-ticket",
+      "parent_id": "dezful.concert-ticket",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.discount-gift-card"
+      ],
+      "page_title": "خرید و فروش بلیط های تئاتر و سینما در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.water-cooler-refinery",
+      "title": "آب‌سردکن و تصفیه آب",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/water-cooler-refinery",
+      "parent_id": "dezful.refrigerator-freezer",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.washing-machines"
+      ],
+      "page_title": "آب‌سردکن و تصفیه آب نو و دسته دوم با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.wc-accessories",
+      "title": "لوازم سرویس بهداشتی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/wc-accessories",
+      "parent_id": "dezful.bathroom-accessories",
+      "depth": 4,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید لوازم سرویس بهداشتی با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.wind-instrument",
+      "title": "سازهای بادی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/wind-instrument",
+      "parent_id": "dezful.guitars",
+      "depth": 4,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.organ-piano-accordion"
+      ],
+      "page_title": "خرید و فروش سازهای بادی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.bed-sheet",
+      "title": "سرویس روتختی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/bed-sheet",
+      "parent_id": "dezful.mattress",
+      "depth": 5,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش سرویس روتختی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.buffet-showcases",
+      "title": "بوفه، ویترین، کنسول",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/buffet-showcases",
+      "parent_id": "dezful.dining-table",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.bookcase-shelf"
+      ],
+      "page_title": "خرید و فروش بوفه، ویترین و کنسول با قیمت‌های مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.buy-industrial-agricultural-property",
+      "title": "صنعتی، کشاورزی، تجاری",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/buy-industrial-agricultural-property",
+      "parent_id": "dezful.buy-store",
+      "depth": 5,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "بهترین فرصت‌های خرید و فروش سوله، زمین کشاورزی و گاوداری در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.buy-old-house",
+      "title": "زمین و ملک کلنگی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/buy-old-house",
+      "parent_id": "dezful.buy-villa",
+      "depth": 5,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش خانه کلنگی و زمین در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.child-furniture",
+      "title": "تخت و صندلی بچه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/child-furniture",
+      "parent_id": "dezful.stroller",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.child-stuff"
+      ],
+      "page_title": "خرید و فروش صندلی و تخت کودک در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.classic-car",
+      "title": "کلاسیک",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/classic-car",
+      "parent_id": "dezful.rental-car",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.heavy-car"
+      ],
+      "page_title": "خرید و فروش خودروی کلاسیک و قدیمی در دزفول با بهترین قیمت | دیوار"
+    },
+    {
+      "id": "dezful.clothes-rack",
+      "title": "بندرخت و رخت‌آویز",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/clothes-rack",
+      "parent_id": "dezful.cleaning-supplies",
+      "depth": 5,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "بندرخت و رخت‌آویز نو و کارکرده با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.computer-parts-accessories",
+      "title": "قطعات و لوازم جانبی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/computer-parts-accessories",
+      "parent_id": "dezful.desktop-computer",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.modem-network-equipments"
+      ],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.discount-gift-card",
+      "title": "کارت هدیه و تخفیف",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/discount-gift-card",
+      "parent_id": "dezful.theatre-cinema-ticket",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.match-sport-ticket"
+      ],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.events-sports",
+      "title": "ورزشی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/events-sports",
+      "parent_id": "dezful.seminars-conference",
+      "depth": 5,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "آخرین مسابقات و رویداد‌های ورزشی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.headphone-speaker-microphone",
+      "title": "پخش‌کننده همراه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/headphone-speaker-microphone",
+      "parent_id": "dezful.camera",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.home-audio-system"
+      ],
+      "page_title": "بهترین قیمت و تنوع هدفون، اسپیکر و هندزفری در دیوار دزفول | دیوار"
+    },
+    {
+      "id": "dezful.historical-book",
+      "title": "تاریخی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/historical-book",
+      "parent_id": "dezful.literary-book",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.religious-book"
+      ],
+      "page_title": "خرید و فروش کتاب‌های تاریخی، دست نوشته‌های قدیمی و ... در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.mobile-tablet-accessories",
+      "title": "لوازم جانبی موبایل و تبلت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/mobile-tablet-accessories",
+      "parent_id": "dezful.tablet",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.sim-card"
+      ],
+      "page_title": "خرید انواع لوازم جانبی موبایل و تبلت را در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.organ-piano-accordion",
+      "title": "پیانو، کیبورد، آکاردئون",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/organ-piano-accordion",
+      "parent_id": "dezful.wind-instrument",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.iranian-instruments"
+      ],
+      "page_title": "خرید و فروش پیانو، کیبورد و آکاردئون در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.pot-kettle",
+      "title": "قوری، کتری، قهوه‌ساز دستی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/pot-kettle",
+      "parent_id": "dezful.container-organizers",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.home-catering"
+      ],
+      "page_title": "خرید و فروش قوری، کتری و قهوه‌ساز دستی با قیمت عالی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.rent-industrial-agricultural-property",
+      "title": "صنعتی، کشاورزی، تجاری",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/rent-industrial-agricultural-property",
+      "parent_id": "dezful.rent-store",
+      "depth": 5,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "رهن و اجاره سوله، زمین کشاورزی و سایر واحدهای صنعتی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.rent-temporary-workspace",
+      "title": "دفتر کار و فضای آموزشی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/rent-temporary-workspace",
+      "parent_id": "dezful.rent-temporary-villa",
+      "depth": 5,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "اجاره روزانه و موقت دفاتر و فضای کار در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.reptiles",
+      "title": "خزنده",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/reptiles",
+      "parent_id": "dezful.rodents",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.birds"
+      ],
+      "page_title": "خرید و فروش انواع خزنده در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.restaurant-equipment",
+      "title": "کافی‌شاپ و رستوران",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/restaurant-equipment",
+      "parent_id": "dezful.store-equipment",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.barber-shop-equipment"
+      ],
+      "page_title": "خرید و فروش لوازم تجهیزات رستوران و کافی شاپ در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.rubber-carpet",
+      "title": "روفرشی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/rubber-carpet",
+      "parent_id": "dezful.pictorial-carpet",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.mat"
+      ],
+      "page_title": "روفرشی نو و دسته دوم با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.trinket",
+      "title": "بدلیجات",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/trinket",
+      "parent_id": "dezful.jewellery",
+      "depth": 5,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش بدلیجات باکیفیت و متنوع شامل النگو، گوشواره و گردنبند در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.wall-clock",
+      "title": "ساعت دیواری و تزئینی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/wall-clock",
+      "parent_id": "dezful.mirror",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.paintings-picture"
+      ],
+      "page_title": "خرید و فروش ساعت دیواری و تزئینی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.washing-machines",
+      "title": "ماشین لباسشویی و خشک‌کن لباس",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/washing-machines",
+      "parent_id": "dezful.water-cooler-refinery",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.dishwasher"
+      ],
+      "page_title": "خرید و فروش قیمت ماشین لباسشویی و خشک‌کن لباس نو و دست دوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.water-cooler",
+      "title": "کولر آبی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/water-cooler",
+      "parent_id": "dezful.stoves-heaters-fireplaces",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.air-conditioning-fan-coil"
+      ],
+      "page_title": "خرید و فروش کولر آبی نو و دسته دوم با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.water-sports",
+      "title": "غواصی و ورزش‌های آبی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/water-sports",
+      "parent_id": "dezful.mountaineering-camping",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.fishing"
+      ],
+      "page_title": "خرید و فروش وسایل غواصی و ورزش‌های آبی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.yarn-lights",
+      "title": "ریسه و چراغ تزئینی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/yarn-lights",
+      "parent_id": "dezful.lampshade",
+      "depth": 5,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.lamps"
+      ],
+      "page_title": "خرید و فروش ریسه و چراغ تزئینی با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.air-conditioning-fan-coil",
+      "title": "کولر گازی و فن‌کوئل",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/air-conditioning-fan-coil",
+      "parent_id": "dezful.water-cooler",
+      "depth": 6,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.fan-ventilator-humidifier"
+      ],
+      "page_title": "خرید و فروش کولرگازی و فن‌کوئل نو و کارکرده با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.barber-shop-equipment",
+      "title": "آرایشگاه و سالن‌های زیبایی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/barber-shop-equipment",
+      "parent_id": "dezful.restaurant-equipment",
+      "depth": 6,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.office-equipment"
+      ],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.birds",
+      "title": "پرنده",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/birds",
+      "parent_id": "dezful.reptiles",
+      "depth": 6,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.fishes"
+      ],
+      "page_title": "خرید و فروش انواع پرنده در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.bookcase-shelf",
+      "title": "کتابخانه، شلف، قفسه‌های دیواری",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/bookcase-shelf",
+      "parent_id": "dezful.buffet-showcases",
+      "depth": 6,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.shoe-rack-drawer"
+      ],
+      "page_title": "خرید و فروش کتابخانه و شلف دیواری نو و دست دو در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.child-stuff",
+      "title": "اسباب و اثاث بچه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/child-stuff",
+      "parent_id": "dezful.child-furniture",
+      "depth": 6,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "اسباب و اثاثیه بچه و سرویس خواب کودک در دزفول |دیوار"
+    },
+    {
+      "id": "dezful.dishwasher",
+      "title": "ماشین ظرفشویی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/dishwasher",
+      "parent_id": "dezful.washing-machines",
+      "depth": 6,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.vacuums-cleaner"
+      ],
+      "page_title": "خرید و فروش انواع ماشین ظرفشویی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.fishing",
+      "title": "ماهیگیری",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/fishing",
+      "parent_id": "dezful.water-sports",
+      "depth": 6,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.sport-equipment"
+      ],
+      "page_title": "خرید و فروش وسایل ماهی‌گیری در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.heavy-car",
+      "title": "سنگین",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/heavy-car",
+      "parent_id": "dezful.classic-car",
+      "depth": 6,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.home-audio-system",
+      "title": "سیستم صوتی خانگی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/home-audio-system",
+      "parent_id": "dezful.headphone-speaker-microphone",
+      "depth": 6,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.dvd-bluray-player"
+      ],
+      "page_title": "تنوع بی‌نظیر سیستم صوتی خانگی و سینما خانگی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.home-catering",
+      "title": "ظروف سرو و پذیرایی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/home-catering",
+      "parent_id": "dezful.pot-kettle",
+      "depth": 6,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.containers"
+      ],
+      "page_title": "خرید و فروش تجهیزات سرو و پذیرایی نو و دسته دوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.iranian-instruments",
+      "title": "سازهای سنتی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/iranian-instruments",
+      "parent_id": "dezful.organ-piano-accordion",
+      "depth": 6,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.percussion-instruments"
+      ],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.lamps",
+      "title": "لامپ و چراغ",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/lamps",
+      "parent_id": "dezful.yarn-lights",
+      "depth": 6,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش لامپ و چراغ های نو و دست دوم باکیفیت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.mat",
+      "title": "پادری",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/mat",
+      "parent_id": "dezful.rubber-carpet",
+      "depth": 6,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.moquette"
+      ],
+      "page_title": "پادری نو و دسته دوم با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.match-sport-ticket",
+      "title": "مسابقه‌ها و مکان‌های ورزشی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/match-sport-ticket",
+      "parent_id": "dezful.discount-gift-card",
+      "depth": 6,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.sport-ticket"
+      ],
+      "page_title": "خرید و فروش بلیط مسابقات ورزشی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.modem-network-equipments",
+      "title": "مودم و تجهیزات شبکه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/modem-network-equipments",
+      "parent_id": "dezful.computer-parts-accessories",
+      "depth": 6,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.printer-scanner-fax"
+      ],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.paintings-picture",
+      "title": "تابلو، نقاشی، عکس",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/paintings-picture",
+      "parent_id": "dezful.wall-clock",
+      "depth": 6,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.figurines"
+      ],
+      "page_title": "تابلو، نقاشی و عکس نو و دسته دوم با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.religious-book",
+      "title": "مذهبی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/religious-book",
+      "parent_id": "dezful.historical-book",
+      "depth": 6,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.magazine"
+      ],
+      "page_title": "فروش و خرید کتاب‌های مذهبی و نفیس در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.sim-card",
+      "title": "سیم‌کارت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/sim-card",
+      "parent_id": "dezful.mobile-tablet-accessories",
+      "depth": 6,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش سیم کارت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.containers",
+      "title": "ظروف نگهدارنده، پلاستیکی، یک‌بارمصرف",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/containers",
+      "parent_id": "dezful.home-catering",
+      "depth": 7,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.cooking-utensils"
+      ],
+      "page_title": "ظروف نگهدارنده پلاستیکی و یکبارمصرف در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.dvd-bluray-player",
+      "title": "پخش‌کننده DVD و ویدیو",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/dvd-bluray-player",
+      "parent_id": "dezful.home-audio-system",
+      "depth": 7,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.tv-projector"
+      ],
+      "page_title": "پخش کننده های DVD و CD پلیر نو و دسته دوم با قیمت مناسب در دزفول |دیوار"
+    },
+    {
+      "id": "dezful.fan-ventilator-humidifier",
+      "title": "پنکه و تصفیه‌کنندهٔ هوا",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/fan-ventilator-humidifier",
+      "parent_id": "dezful.air-conditioning-fan-coil",
+      "depth": 7,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش پنکه، هواکش و رطوبت‌ساز با قیمت‌های عالی در دزفول |دیوار"
+    },
+    {
+      "id": "dezful.figurines",
+      "title": "مجسمه، تندیس، ماکت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/figurines",
+      "parent_id": "dezful.paintings-picture",
+      "depth": 7,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.artificial-flower"
+      ],
+      "page_title": "خرید و فروش مجسمه، تندیس و ماکت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.fishes",
+      "title": "ماهی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/fishes",
+      "parent_id": "dezful.birds",
+      "depth": 7,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.pet-supplies"
+      ],
+      "page_title": "فروش و خرید ماهی و آکواریوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.magazine",
+      "title": "مجلات",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/magazine",
+      "parent_id": "dezful.religious-book",
+      "depth": 7,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش مجلات و سالنامه‌ها در دیوار دزفول | دیوار"
+    },
+    {
+      "id": "dezful.moquette",
+      "title": "موکت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/moquette",
+      "parent_id": "dezful.mat",
+      "depth": 7,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.rugs-woolen-cloth"
+      ],
+      "page_title": "خرید و فروش موکت نو و دسته دوم با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.office-equipment",
+      "title": "دفتر کار",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/office-equipment",
+      "parent_id": "dezful.barber-shop-equipment",
+      "depth": 7,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش تجهيزات اداری و دفتر کار در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.percussion-instruments",
+      "title": "درام و پرکاشن",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/percussion-instruments",
+      "parent_id": "dezful.iranian-instruments",
+      "depth": 7,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.violins"
+      ],
+      "page_title": "خرید و فروش درام و پرکاشن در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.printer-scanner-fax",
+      "title": "پرینتر، اسکنر، کپی، فکس",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/printer-scanner-fax",
+      "parent_id": "dezful.modem-network-equipments",
+      "depth": 7,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش انواع پرینتر، اسکنر و دستگاه کپی و فکس نو و دست دوم را در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.shoe-rack-drawer",
+      "title": "جاکفشی، کمد، دراور",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/shoe-rack-drawer",
+      "parent_id": "dezful.bookcase-shelf",
+      "depth": 7,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.bed-service"
+      ],
+      "page_title": "خرید و فروش جاکفشی و کمدهای باکیفیت در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.sport-equipment",
+      "title": "تجهیزات ورزشی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/sport-equipment",
+      "parent_id": "dezful.fishing",
+      "depth": 7,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.winter-sports"
+      ],
+      "page_title": "خرید و فروش تجهیزات ورزشی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.sport-ticket",
+      "title": "ورزشی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/sport-ticket",
+      "parent_id": "dezful.match-sport-ticket",
+      "depth": 7,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.travel-ticket"
+      ],
+      "page_title": "خرید و فروش بلیط استخر، شهربازی و ... در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.vacuums-cleaner",
+      "title": "جاروبرقی، جارو شارژی، بخارشو",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/vacuums-cleaner",
+      "parent_id": "dezful.dishwasher",
+      "depth": 7,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.steam-iron"
+      ],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.artificial-flower",
+      "title": "گل مصنوعی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/artificial-flower",
+      "parent_id": "dezful.figurines",
+      "depth": 8,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.natural-plants",
+        "dezful.crafts"
+      ],
+      "page_title": "خرید و فروش گل مصنوعی با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.bed-service",
+      "title": "تخت و سرویس خواب",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/bed-service",
+      "parent_id": "dezful.shoe-rack-drawer",
+      "depth": 8,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.phone-desk",
+        "dezful.tv-stand",
+        "dezful.desk",
+        "dezful.office-decoration",
+        "dezful.chair-bench"
+      ],
+      "page_title": "خرید و فروش تخت و سرویس خواب با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.cooking-utensils",
+      "title": "ظروف پخت‌وپز",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/cooking-utensils",
+      "parent_id": "dezful.containers",
+      "depth": 8,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "بهترین ظروف پخت‌وپز نو و دسته دوم با قیمت مناسب در دزفول |دیوار"
+    },
+    {
+      "id": "dezful.pet-supplies",
+      "title": "لوازم جانبی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/pet-supplies",
+      "parent_id": "dezful.fishes",
+      "depth": 8,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.farm-animals",
+        "dezful.dogs"
+      ],
+      "page_title": "قیمت بهترین لوازم جانبی برای حیوانات خانگی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.rugs-woolen-cloth",
+      "title": "گلیم، جاجیم، گبه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/rugs-woolen-cloth",
+      "parent_id": "dezful.moquette",
+      "depth": 8,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.lumbar-pillow"
+      ],
+      "page_title": "گلیم، جاجیم و گبه نو و دسته دوم با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.steam-iron",
+      "title": "اتو و لوازم اتو",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/steam-iron",
+      "parent_id": "dezful.vacuums-cleaner",
+      "depth": 8,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.juicers",
+        "dezful.food-mill",
+        "dezful.drink-maker",
+        "dezful.oven-baking-appliances",
+        "dezful.range-hood",
+        "dezful.other-appliances"
+      ],
+      "page_title": "خرید و فروش اتو و لوازم اتو با قیمت عالی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.travel-ticket",
+      "title": "اتوبوس، مترو، قطار",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/travel-ticket",
+      "parent_id": "dezful.sport-ticket",
+      "depth": 8,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش بلیت اتوبوس، قطار و مترو با تخفیف ویژه در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.tv-projector",
+      "title": "تلویزیون و پروژکتور",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/tv-projector",
+      "parent_id": "dezful.dvd-bluray-player",
+      "depth": 8,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.cctv"
+      ],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.violins",
+      "title": "ویولن",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/violins",
+      "parent_id": "dezful.percussion-instruments",
+      "depth": 8,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش ویولن های متنوع در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.winter-sports",
+      "title": "ورزش‌های زمستانی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/winter-sports",
+      "parent_id": "dezful.sport-equipment",
+      "depth": 8,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [
+        "dezful.horse-riding"
+      ],
+      "page_title": "خرید و فروش تجهیزات ورزش‌های زمستانی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.cctv",
+      "title": "دوربین مداربسته",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/cctv",
+      "parent_id": "dezful.tv-projector",
+      "depth": 9,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید بهترین قیمت دوربین مدار بسته نو و دست دوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.chair-bench",
+      "title": "صندلی و نیمکت",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/chair-bench",
+      "parent_id": "dezful.bed-service",
+      "depth": 9,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "صندلی و نیمکت نو و دسته دوم با قیمت ارزان در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.crafts",
+      "title": "صنایع دستی و سایر لوازم تزئینی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/crafts",
+      "parent_id": "dezful.artificial-flower",
+      "depth": 9,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش صنایع دستی و لوازم تزئینی نو و دسته دوم در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.desk",
+      "title": "میز تحریر و کامپیوتر",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/desk",
+      "parent_id": "dezful.bed-service",
+      "depth": 9,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش میز تحریر و کامپیوتر در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.dogs",
+      "title": "سگ",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/dogs",
+      "parent_id": "dezful.pet-supplies",
+      "depth": 9,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید، فروش و واگذاری سگ و توله سگ در دزفول با نژادهای متنوع | دیوار"
+    },
+    {
+      "id": "dezful.drink-maker",
+      "title": "سماور، چای‌ساز، قهوه‌ساز",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/drink-maker",
+      "parent_id": "dezful.steam-iron",
+      "depth": 9,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش سماور، چای‌ساز و قهوه‌ساز در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.farm-animals",
+      "title": "حیوانات مزرعه",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/farm-animals",
+      "parent_id": "dezful.pet-supplies",
+      "depth": 9,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "آگهی های حیوانات مزرعه در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.food-mill",
+      "title": "خردکن، آسیاب، غذاساز",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/food-mill",
+      "parent_id": "dezful.steam-iron",
+      "depth": 9,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش انواع خردکن، آسیاب و غذاساز با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.horse-riding",
+      "title": "اسب و تجهیزات اسب‌سواری",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/horse-riding",
+      "parent_id": "dezful.winter-sports",
+      "depth": 9,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش اسب و تجهیزات اسب سواری در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.juicers",
+      "title": "آبمیوه‌گیر و آب‌مرکبات‌گیر",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/juicers",
+      "parent_id": "dezful.steam-iron",
+      "depth": 9,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش آبمیوه و آب‌مرکبات‌گیرهای نو و دست دوم با قیمت عالی در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.lumbar-pillow",
+      "title": "پشتی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/lumbar-pillow",
+      "parent_id": "dezful.rugs-woolen-cloth",
+      "depth": 9,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش انواع پشتی‌ در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.natural-plants",
+      "title": "گل و گیاه طبیعی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/natural-plants",
+      "parent_id": "dezful.artificial-flower",
+      "depth": 9,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.office-decoration",
+      "title": "مبلمان اداری",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/office-decoration",
+      "parent_id": "dezful.bed-service",
+      "depth": 9,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.other-appliances",
+      "title": "سایر لوازم برقی",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/other-appliances",
+      "parent_id": "dezful.steam-iron",
+      "depth": 9,
+      "is_leaf": true,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "سایت دیوار"
+    },
+    {
+      "id": "dezful.oven-baking-appliances",
+      "title": "اجاق گاز و لوازم برقی پخت‌وپز",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/oven-baking-appliances",
+      "parent_id": "dezful.steam-iron",
+      "depth": 9,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش اجاق گاز و لوازم برقی پخت‌وپز با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.phone-desk",
+      "title": "میز تلفن",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/phone-desk",
+      "parent_id": "dezful.bed-service",
+      "depth": 9,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش میز تلفن نو و دسته دوم با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.range-hood",
+      "title": "هود",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/range-hood",
+      "parent_id": "dezful.steam-iron",
+      "depth": 9,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید بهترین هودهای نو و دسته دوم با قیمت مناسب در دزفول | دیوار"
+    },
+    {
+      "id": "dezful.tv-stand",
+      "title": "میز تلویزیون",
+      "city": "dezful",
+      "url": "https://divar.ir/s/dezful/tv-stand",
+      "parent_id": "dezful.bed-service",
+      "depth": 9,
+      "is_leaf": false,
+      "verified": true,
+      "status": "verified",
+      "children": [],
+      "page_title": "خرید و فروش میز تلویزیون در دزفول | دیوار"
+    }
+  ],
+  "failures": []
+}
