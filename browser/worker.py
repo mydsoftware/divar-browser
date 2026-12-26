@@ -35,6 +35,7 @@ from messaging.selectors import (
     SEND_BUTTON_NAME,
 )
 from browser.manager import BrowserManager
+from platform_adapters.windows_playwright import WindowsPlaywrightAdapter
 from browser.dom import (
     _LISTING_STATE_JS,
     _SCROLL_LISTING_JS,
@@ -64,7 +65,7 @@ class BrowserWorker:
     def __init__(self, events, commands, decisions, config, *,
                  browser_manager_factory=None, history_factory=None, clock: Clock | None=None):
         self.events, self.commands, self.decisions, self.config = events, commands, decisions, config
-        self.browser_manager_factory = browser_manager_factory or BrowserManager
+        self.browser_manager_factory = browser_manager_factory or WindowsPlaywrightAdapter
         self.history_factory = history_factory or History
         self.clock = clock or _SystemClock()
         self.stop_event = threading.Event()
