@@ -176,5 +176,26 @@ class ProfileStoreTests(unittest.TestCase):
             self.assertNotIn("/", first["id"])
 
 
+    def test_detail_export_path_is_isolated_and_not_persisted_as_runtime_config(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            store = ProfileStore(root, DEFAULTS)
+            default_config = store.load_config()
+            default_path = Path(default_config["_extracted_details_file"])
+            self.assertEqual(default_path, root / "extracted_ad_details.jsonl")
+
+            profile = store.create("پروفایل دوم")
+            second_config = store.load_config(profile["id"])
+            second_path = Path(second_config["_extracted_details_file"])
+            self.assertEqual(
+                second_path,
+                root / "user_data" / "profiles" / profile["id"] / "extracted_ad_details.jsonl",
+            )
+            self.assertNotEqual(default_path, second_path)
+
+            store.save_config(profile["id"], second_config)
+            saved = json.loads(Path(profile["config_path"]).read_text(encoding="utf-8"))
+            self.assertNotIn("_extracted_details_file", saved)
+
 if __name__ == "__main__":
     unittest.main()
