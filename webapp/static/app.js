@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-let activeJob=null,socket=null,socketJobId=null,socketGeneration=0,socketRetryTimer=null,eventCursors={},toastTimer=null,categorySearchTimer=null,categories={},categoryTreeData=null;
+let activeJob=null,socket=null,socketJobId=null,socketGeneration=0,socketRetryTimer=null,eventCursors={},toastTimer=null,categorySearchTimer=null,categories={},categoryTreeData=null,selectedCategory=null;
 const api=async(path,options={})=>{const response=await fetch(path,{headers:{"Content-Type":"application/json",...(options.headers||{})},...options});if(!response.ok){let detail=response.statusText;try{detail=(await response.json()).detail||detail}catch{}throw new Error(detail)}return response.status===204?null:response.json()};
 const notify=message=>{const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),3300)};
 const fa=n=>new Intl.NumberFormat("fa-IR").format(Number(n)||0);
