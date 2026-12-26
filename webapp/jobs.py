@@ -256,8 +256,8 @@ class JobManager:
             from filters.spec import normalize_filter_spec
             value = normalize_filter_spec(value)
         self.store.update_operation(job_id, "queued", kind)
-        self.service.command(kind, value)
         self.store.add_event(job_id, "command_queued", {"command": kind})
+        self.service.command(kind, value)
         return {"accepted": True, "command": kind}
 
     def stop(self, job_id: str):
