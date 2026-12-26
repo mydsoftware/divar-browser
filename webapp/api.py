@@ -6,12 +6,17 @@ import os
 from pathlib import Path
 from typing import Any
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from webapp.jobs import JobManager
 from webapp.profiles import ProfileRegistry
 from webapp.security import LocalOnlyMiddleware
+
+class UTF8JSONResponse(JSONResponse):
+    """JSON response with an explicit UTF-8 charset for legacy HTTP clients."""
+    media_type = "application/json; charset=utf-8"
+
 
 class StartJobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -44,7 +49,11 @@ def create_app(data_root: str | Path | None = None, *, worker_factory=None,
     # Bundled, read-only catalogs belong to the application source/package, not the
     # per-installation mutable data directory (LOCALAPPDATA on Windows).
     catalog_root = Path(catalog_root or Path(__file__).resolve().parents[1]).expanduser().resolve()
-    app = FastAPI(title="MYD Divar Browser Local API", version="0.4.0")
+    app = FastAPI(
+        title="MYD Divar Browser Local API",
+        version="0.4.0",
+        default_response_class=UTF8JSONResponse,
+    )
     app.add_middleware(LocalOnlyMiddleware)
     app.state.job_manager = manager or JobManager(root, worker_factory=worker_factory)
     app.state.profiles = ProfileRegistry(root)
