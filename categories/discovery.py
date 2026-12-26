@@ -111,7 +111,7 @@ class CategoryDiscovery:
     """Bounded recursive crawler for the visible Divar category navigation tree."""
 
     def __init__(
-        self, page, city: str, *, max_pages: int = 500, max_depth: int = 6,
+        self, page, city: str, *, max_pages: int = 500, max_depth: int = 9,
         delay_seconds: float = 1.0, navigation_timeout_ms: int = 30000,
     ):
         city = str(city or "").strip().lower()
