@@ -1,6 +1,6 @@
 # نقشه راه مهاجرت به نسخه وب مستقل
 
-> این نقشه راه مختص شاخه `feature/independent-web-platform` است. شاخه `main` و نسخه دسکتاپ موجود در این فازها تغییر نمی‌کنند.
+> این نقشه راه مختص شاخه feature/independent-web-platform است. شاخه main و نسخه دسکتاپ موجود در این فازها تغییر نمی‌کنند.
 > اصل محصول: دو نصب مستقل Windows و Android، هرکدام با Web UI محلی و داده‌های کاملاً جدا.
 
 ## تصمیم معماری
@@ -10,7 +10,7 @@
 - فقط کد منبع و قراردادهای domain در مخزن توسعه مشترک‌اند.
 - Windows Edition و Android Edition هرکدام process، backend، browser adapter و data root مستقل دارند.
 - Cloud backend مشترک و دسترسی یکی از دستگاه‌ها به دیگری در محدوده این پروژه نیست.
-- مستند معماری و ممیزی: [WEB_ARCHITECTURE.md](WEB_ARCHITECTURE.md)
+- مستند معماری و ممیزی: WEB_ARCHITECTURE.md
 
 ## فاز W0 — ممیزی و تثبیت معماری
 
@@ -21,42 +21,45 @@
 - [x] شناسایی منطق قابل استفاده مجدد.
 - [x] ثبت موانع Web و تفاوت قابلیت‌های Windows/Android.
 - [x] تعریف مرز استقلال و معیارهای پذیرش.
-- [ ] بازبینی انسانی سند معماری در صورت تغییر خواسته محصول.
 
 ## فاز W1 — جداسازی هسته دامنه از رابط و سیستم‌عامل
 
-**وضعیت: پیاده‌سازی انجام شد؛ تأیید نهایی منوط به CI این commit است.**
+**وضعیت: DONE — CI موفق، 139 تست.**
 
 - [x] تعریف قراردادهای domain و service مستقل از Tkinter.
 - [x] تزریق مسیرهای داده، history repository، clock و browser adapter در worker.
-- [x] استخراج task orchestration به `ApplicationService`.
-- [x] حفظ `ApplicationController` به‌عنوان facade سازگار Tkinter.
+- [x] استخراج task orchestration به ApplicationService.
+- [x] حفظ ApplicationController به‌عنوان facade سازگار Tkinter.
 - [x] افزودن تست مستقل lifecycle و جداسازی مسیرهای داده.
-- [x] اجرای regression suite و بررسی نتیجه CI: GitHub Actions موفق، 139 تست.
+- [x] اجرای regression suite و بررسی نتیجه CI.
 
-جزئیات: [W1_CORE_EXTRACTION.md](W1_CORE_EXTRACTION.md).
+جزئیات: W1_CORE_EXTRACTION.md.
 
 ## فاز W2 — امکان‌سنجی مستقل Browser Adapter
 
-**وضعیت: پیاده‌سازی و CI موفق؛ فاز هنوز برای تأیید نهایی دستگاه‌ها باز است.**
-
-GitHub Actions run `51917575148`: Success، compileall موفق، 142 تست موفق. smoke test واقعی Windows و اجرای Probe روی Galaxy A54 همچنان باقی است.
+**وضعیت: در حال انجام؛ CI کد پایتون موفق است، اما PASS واقعی دستگاه‌ها هنوز تأیید نشده است.**
 
 ### Windows
 - [x] جداسازی adapter اختصاصی Playwright با capability report.
 - [x] اتصال BrowserWorker پیش‌فرض به Windows adapter با حفظ تزریق factory و BrowserManager قدیمی.
 - [x] تست lifecycle و رد اجرای adapter روی سیستم‌عامل غیر Windows.
-- [ ] smoke test واقعی Chrome، ورود دستی و حفظ نشست روی Windows هدف.
+- [x] افزودن smoke test واقعی Chrome با پروفایل موقت و Cookie مصنوعی.
+- [ ] اجرای smoke test روی Windows هدف و ثبت synthetic_cookie_persisted=true.
 
-### Android
+### Android / Galaxy A54
 - [x] ساخت ابزار read-only تشخیص Python/ABI، باینری مرورگر، ماژول‌ها، CDP loopback و WebView DevTools sockets.
-- [ ] بررسی نصب و اجرای Python/Termux و وابستگی‌های مرورگر روی دستگاه هدف.
-- [ ] آزمون Playwright و Chromium سازگار با معماری دستگاه.
-- [ ] بررسی امکان اتصال امن به مرورگر محلی از طریق CDP، فقط در صورت پشتیبانی واقعی.
-- [ ] ثبت محدودیت‌های Android، مصرف RAM، lifecycle و اجرای پس‌زمینه.
-- [ ] انتخاب adapter نهایی بر اساس نتیجه تست؛ عدم فرض سازگاری از پیش.
+- [x] ثبت محدودیت دسترسی Termux به Package Manager و نبود SDK/Gradle کامل در محیط گوشی.
+- [x] ایجاد پروژه مستقل Android WebView Probe و workflow ساخت APK در GitHub Actions.
+- [x] طراحی آزمون DOM click، Cookie آزمایشی و اتصال loopback به health endpoint محلی Termux.
+- [ ] ساخت موفق APK در GitHub Actions و دریافت artifact.
+- [ ] نصب و اجرای APK روی Galaxy A54؛ تأیید DOM click.
+- [ ] اجرای health server در Termux و تأیید local API.
+- [ ] بستن کامل برنامه و اجرای مجدد؛ تأیید Cookie persistence.
+- [ ] ثبت گزارش JSON دستگاه و انتخاب Android adapter بر اساس نتایج واقعی.
 
-گزارش و دستور اجرای Probe: [W2_BROWSER_FEASIBILITY.md](W2_BROWSER_FEASIBILITY.md).
+مستندات: W2_BROWSER_FEASIBILITY.md و W2_ANDROID_WEBVIEW_PROBE.md.
+
+محدودیت مهم: WebView اختصاصی اپ، معادل Playwright روی Chrome Android نیست. موفقیت ساخت APK یا نصب WebView به‌تنهایی معیار PASS دستگاه نیست.
 
 ## فاز W3 — API محلی و مدیریت کارها
 

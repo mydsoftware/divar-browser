@@ -3,12 +3,13 @@
 ## وضعیت فعلی
 
 - Windows: adapter مشخص و مستقل برای Playwright persistent context اضافه شد؛ اجرای واقعی روی Windows هدف هنوز باید با smoke test دستگاه تأیید شود.
-- Android/Termux: نتیجه عملی روی Galaxy A54 هنوز در دسترس نیست؛ بنابراین هیچ ادعای سازگاری Playwright یا Chromium ثبت نمی‌شود.
-- Android probe فقط اطلاعات runtime و endpointهای loopback را می‌خواند و هیچ package یا مرورگری نصب/اجرا نمی‌کند.
+- Android/Termux: روی Galaxy A54، Python 3.14.11 و Java 21 موجود است؛ Android SDK کامل و Gradle در Termux موجود نیستند. فراخوانی‌های dumpsys و pm نیز با محدودیت مجوز/Failed transaction روبه‌رو شده‌اند. این خروجی‌ها نبودن WebView یا Chrome را اثبات نمی‌کنند.
+- وجود Chrome و WebView در package list قبلی مشاهده شده است، اما قابلیت کنترل آن‌ها از Termux اثبات نشده است.
+- مسیر منتخب feasibility: APK مستقل Android WebView Probe که با GitHub Actions ساخته می‌شود.
 
 ## Windows Adapter
 
-مسیر: `platform_adapters/windows_playwright.py`
+مسیر: platform_adapters/windows_playwright.py
 
 - فقط روی Windows اجرا می‌شود و در سیستم‌عامل دیگر با خطای روشن متوقف می‌شود.
 - پروفایل persistent متعلق به نصب را به BrowserManager فعلی می‌دهد.
@@ -20,50 +21,51 @@
 
 از ریشه مخزن و در PowerShell اجرا شود:
 
-```powershell
-py -3 -m unittest tests.test_browser_manager tests.test_platform_adapters -v
-py -3 tools/windows_browser_smoke.py
-```
+    py -3 -m unittest tests.test_browser_manager tests.test_platform_adapters -v
+    py -3 tools/windows_browser_smoke.py
 
-اسکریپت دوم Chrome واقعی را با یک پروفایل موقت باز می‌کند، فقط به `about:blank` می‌رود و ماندگاری یک cookie آزمایشی محلی را پس از بستن و بازکردن مجدد context بررسی می‌کند. پروفایل کاربر دست‌کاری نمی‌شود و هیچ سایت خارجی باز نمی‌شود. نتیجه باید شامل `synthetic_cookie_persisted: true` باشد.
+اسکریپت دوم Chrome واقعی را با یک پروفایل موقت باز می‌کند، فقط به about:blank می‌رود و ماندگاری یک cookie آزمایشی محلی را پس از بستن و بازکردن مجدد context بررسی می‌کند. پروفایل کاربر دست‌کاری نمی‌شود و هیچ سایت خارجی باز نمی‌شود. نتیجه باید شامل synthetic_cookie_persisted: true باشد.
 
-## Android / Termux
+## Android WebView Probe
 
-### واقعیت فنی
+مستند کامل: W2_ANDROID_WEBVIEW_PROBE.md
 
-Playwright Python برای کنترل مرورگرهای پشتیبانی‌شده در پلتفرم‌های دسکتاپ/سرور طراحی شده است. وجود wheel یا نصب شدن ماژول در Termux اثبات نمی‌کند که Chromium قابل اجرا یا قابل کنترل روی Android در دسترس است. به‌خصوص مرورگر Chrome نصب‌شده از Play Store، به‌طور پیش‌فرض یک CDP loopback endpoint عمومی برای برنامه Termux ارائه نمی‌کند.
+پروژه مستقل در android-webview-probe قرار دارد و به منطق استخراج Divar متصل نیست. Workflow مربوطه:
 
-راه‌های بررسی‌شونده:
+    .github/workflows/android-webview-probe.yml
 
-1. **Chromium بومی در Termux:** فقط اگر binary سازگار با ABI و کتابخانه‌های سیستم واقعاً قابل اجرا باشد؛ سپس باید Playwright بتواند آن را launch کند.
-2. **CDP محلی:** فقط اگر یک browser/WebView endpoint واقعی روی loopback یا socket قابل دسترس باشد و اتصال از Termux به آن اثبات شود. فعال بودن remote debugging از طریق ADB روی رایانه دیگر، به‌تنهایی این شرط را برآورده نمی‌کند.
-3. **Android WebView wrapper اختصاصی:** گزینه جایگزین در صورت نبود browser قابل launch؛ نیازمند اپ Android کوچک با WebView و پل کنترل محدود و امن است. این مسیر معادل Playwright روی Chrome Android نیست و باید جداگانه طراحی شود.
+Artifact مورد انتظار: myd-android-webview-probe-debug
 
-### اجرای Probe روی Galaxy A54
+آزمون‌ها:
+1. بازشدن صفحه HTML آزمایشی در WebView.
+2. اجرای کلیک DOM از طریق evaluateJavascript و ثبت نتیجه.
+3. ایجاد Cookie مصنوعی در اجرای اول و بررسی آن پس از اجرای مجدد برنامه.
+4. درخواست native HTTP GET به 127.0.0.1:8765/health که توسط اسکریپت Termux پاسخ داده می‌شود.
+5. ذخیره گزارش JSON در حافظه خصوصی اپ.
 
-فایل `tools/android_browser_probe.py` را به گوشی منتقل کنید یا از clone مخزن در Termux اجرا کنید:
+هیچ addJavascriptInterface تعریف نشده است. File access و content access غیرفعال‌اند، mixed content مسدود است و ناوبری به host خارجی رد می‌شود. health server فقط روی loopback bind می‌شود و endpoint فقط‌خواندنی دارد.
 
-```bash
-pkg update
-pkg install python git
-git clone -b feature/independent-web-platform https://github.com/mydsoftware/divar-browser.git
-cd divar-browser
-python tools/android_browser_probe.py > android-browser-probe.json
-```
+### اجرای سرور آزمایشی در Termux
 
-فایل خروجی فقط شامل اطلاعات عمومی runtime، مسیر باینری‌های مرورگر، وجود ماژول‌ها و پاسخ endpointهای DevTools روی 127.0.0.1 است. آن را بدون تغییر به‌عنوان خروجی W2 ارسال کنید. هیچ cookie، رمز یا محتوای صفحه جمع‌آوری نمی‌شود.
+از ریشه مخزن:
 
-### معیار انتخاب Android Adapter
+    python tools/android_probe_server.py
 
-- **PASS Chromium:** binary روی همان گوشی اجرا شود، Playwright بتواند persistent context بسازد، صفحه آزمایشی را باز کند و DOM را بخواند؛ سپس بسته‌شدن و بازگشایی context، پروفایل را حفظ کند.
-- **PASS CDP:** endpoint واقعاً از Termux قابل دسترسی باشد، Playwright با `connect_over_cdp` وصل شود، صفحه را کنترل کند و پس از restart browser وضعیت نشست مورد انتظار حفظ شود.
-- **PASS WebView:** wrapper اختصاصی Android با WebView قابل اتکا ساخته و bridge آن با محدودیت origin، دسترسی حداقلی و lifecycle آزمایش شود.
-- **FAIL/INCONCLUSIVE:** صرف نصب موفق Python/Playwright، وجود Chrome در گوشی، یا پاسخ‌ندادن پورت‌ها، به معنی سازگاری نیست.
+سرویس فقط روی 127.0.0.1:8765 گوش می‌دهد. سپس APK را اجرا کنید.
 
-## نتیجه CI
+### معیار پذیرش Android
 
-GitHub Actions run `51917575148` با وضعیت Success؛ compileall موفق و 142 تست از 142 تست با نتیجه OK. این CI تست‌های adapter و سازگاری کد را تأیید می‌کند، نه اجرای واقعی Chrome روی Windows یا Android.
+- CI: build موفق و artifact قابل دریافت.
+- دستگاه: DOM click برابر PASS.
+- دستگاه: Termux local API برابر PASS.
+- اجرای مجدد کامل برنامه: Cookie از اجرای قبلی برابر PASS.
+
+این WebView Probe، کنترل Chrome نصب‌شده یا سازگاری Playwright را اثبات نمی‌کند. اگر آزمون موفق باشد، فقط feasibility استفاده از WebView اختصاصی اپ تأیید می‌شود.
+
+## نتیجه CI پایتون
+
+GitHub Actions run 51917689706 با وضعیت Success؛ این CI مربوط به تست‌های پایتون است، نه build APK یا اجرای واقعی روی دستگاه.
 
 ## محدودیت اجرای فعلی
 
-این محیط دسترسی اجرایی به Galaxy A54 و Windows desktop کاربر ندارد. بنابراین CI فقط تست‌های واحد adapter و probe را اجرا می‌کند. آزمون نهایی Android و Chrome واقعی Windows باید روی دستگاه‌های هدف انجام شود و نتیجه آن با خروجی ثبت‌شده تأیید شود.
+محیط اجرا به Galaxy A54 و Windows desktop کاربر دسترسی مستقیم ندارد. تست واقعی نصب، DOM، loopback و Cookie باید روی گوشی/رایانه هدف انجام شود.
