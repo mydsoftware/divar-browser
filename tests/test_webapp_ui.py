@@ -69,6 +69,65 @@ class WebUiApiTests(unittest.TestCase):
         self.assertEqual(loaded["catalog"]["verified"], 1)
         self.assertTrue(loaded["catalog"]["complete"])
 
+    def test_category_tree_endpoint_returns_nested_verified_catalog(self):
+        from categories.catalog import save_catalog
+        catalog = {
+            "schema_version": 1, "city": "dezful", "complete": True,
+            "stopped_reason": None, "failures": [], "limits": {"max_depth": 2},
+            "nodes": [
+                {"id": "dezful.root", "title": "املاک", "url": "https://divar.ir/s/dezful/root",
+                 "parent_id": None, "depth": 1, "is_leaf": False, "verified": True,
+                 "status": "verified", "children": ["dezful.land"]},
+                {"id": "dezful.land", "title": "زمین", "url": "https://divar.ir/s/dezful/land",
+                 "parent_id": "dezful.root", "depth": 2, "is_leaf": True, "verified": True,
+                 "status": "verified", "children": []},
+            ],
+        }
+        save_catalog(catalog, self.root / "categories" / "catalogs" / "dezful.json")
+        response = self.client.get("/api/categories/tree")
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["total"], 2)
+        self.assertEqual(payload["visible"], 2)
+        self.assertEqual(payload["roots"][0]["children"][0]["url"],
+                         "https://divar.ir/s/dezful/land")
+        self.assertEqual(payload["roots"][0]["children"][0]["breadcrumb"], ["املاک", "زمین"])
+        self.assertTrue(payload["roots"][0]["children"][0]["verified"])
+
+    def test_category_tree_search_keeps_ancestors_and_rejects_unknown_city(self):
+        from categories.catalog import save_catalog
+        catalog = {
+            "schema_version": 1, "city": "dezful", "complete": True,
+            "stopped_reason": None, "failures": [],
+            "nodes": [
+                {"id": "dezful.root", "title": "املاک", "url": "https://divar.ir/s/dezful/root",
+                 "parent_id": None, "depth": 1, "is_leaf": False, "verified": True,
+                 "children": ["dezful.land"]},
+                {"id": "dezful.land", "title": "زمین", "url": "https://divar.ir/s/dezful/land",
+                 "parent_id": "dezful.root", "depth": 2, "is_leaf": True, "verified": True,
+                 "children": []},
+            ],
+        }
+        save_catalog(catalog, self.root / "categories" / "catalogs" / "dezful.json")
+        result = self.client.get("/api/categories/tree", params={"q": "زمین"}).json()
+        self.assertEqual(result["visible"], 2)
+        self.assertEqual(len(result["roots"]), 1)
+        self.assertEqual([child["id"] for child in result["roots"][0]["children"]], ["dezful.land"])
+        self.assertEqual(self.client.get("/api/categories/tree", params={"city": "../outside"}).status_code, 404)
+
+    def test_category_tree_reports_missing_and_invalid_catalog(self):
+        self.assertEqual(self.client.get("/api/categories/tree").status_code, 404)
+        path = self.root / "categories" / "catalogs" / "dezful.json"
+        path.parent.mkdir(parents=True)
+        path.write_text("{invalid", encoding="utf-8")
+        self.assertEqual(self.client.get("/api/categories/tree").status_code, 503)
+
+    def test_websocket_client_contains_job_scoped_switch_and_stale_event_guards(self):
+        script = (Path(__file__).parents[1] / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("socketJobId", script)
+        self.assertIn("socketGeneration", script)
+        self.assertIn("activeJob?.id!==id", script)
+
     def test_results_and_exports_are_profile_scoped(self):
         profile = self.client.post("/api/profiles", json={"name": "نتایج"}).json()
         paths = self.client.app.state.job_manager.paths.profile(profile["id"])
