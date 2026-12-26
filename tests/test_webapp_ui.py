@@ -23,6 +23,18 @@ class WebUiApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/static/app.css").status_code, 200)
         self.assertEqual(self.client.get("/static/app.js").status_code, 200)
 
+    def test_filter_ui_uses_catalog_selection_metadata_not_legacy_static_selects(self):
+        static = Path(__file__).parents[1] / "webapp" / "static"
+        html = (static / "index.html").read_text(encoding="utf-8")
+        script = (static / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="selectedCategory"', html)
+        self.assertNotIn('id="category"', html)
+        self.assertNotIn('id="subcategory"', html)
+        self.assertIn("category_node_id:selectedCategory.id", script)
+        self.assertIn("category_breadcrumb:selectedCategory.breadcrumb", script)
+        self.assertIn('button.dataset.categoryVerified!=="true"', script)
+        self.assertIn('command("run_filter",value)', script)
+
     def test_profile_lifecycle_isolated_from_legacy_manifest(self):
         legacy = self.root / "profiles.json"
         legacy.write_text(json.dumps({"version": 1, "active_profile_id": "default",
