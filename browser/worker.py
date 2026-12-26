@@ -5,7 +5,7 @@ import json
 import queue
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
@@ -20,6 +20,8 @@ from core.ads import (
     valid_ad,
 )
 from core.settings import write_config
+from core.ports import Clock
+from core.paths import AppPaths
 from database.history import HistoryRepository as History
 from messaging.consent import (
     clear_authorized_ad_ids,
@@ -53,9 +55,18 @@ FILTER_MAX_SCROLLS = 12
 FILTER_MAX_NO_GROWTH = 3
 FILTER_WAIT_FOR_CONTENT_MS = 2200
 
+class _SystemClock:
+    def now(self):
+        return datetime.now(timezone.utc)
+
+
 class BrowserWorker:
-    def __init__(self, events, commands, decisions, config):
+    def __init__(self, events, commands, decisions, config, *,
+                 browser_manager_factory=None, history_factory=None, clock: Clock | None=None):
         self.events, self.commands, self.decisions, self.config = events, commands, decisions, config
+        self.browser_manager_factory = browser_manager_factory or BrowserManager
+        self.history_factory = history_factory or History
+        self.clock = clock or _SystemClock()
         self.stop_event = threading.Event()
         self.page = None
         self.ads = []
@@ -71,14 +82,16 @@ class BrowserWorker:
     def run(self):
         try:
             # SQLite connection must be created, used, and closed in this worker thread.
-            self.history = History(self.config.get("_db_path", DB))
+            data_root = self.config.get("_data_root")
+            default_db = AppPaths.from_root(data_root).profile().database if data_root else DB
+            self.history = self.history_factory(self.config.get("_db_path", default_db))
             profile = Path(
                 self.config.get("_profile_dir")
                 or ROOT / self.config.get("profile_dir", "chrome_profile")
             )
             profile.mkdir(parents=True, exist_ok=True)
-            with BrowserManager(
-                str(profile), channel="chrome", headless=False,
+            with self.browser_manager_factory(
+                str(profile), channel=self.config.get("_browser_channel", "chrome"), headless=self.config.get("_headless", False),
                 viewport={"width": 1365, "height": 900}, args=["--start-maximized"]
             ) as browser:
                 self.page = browser.page
