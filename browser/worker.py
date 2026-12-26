@@ -39,6 +39,9 @@ from browser.dom import (
 )
 from filters.engine import collect_matching_ad_items
 from filters.spec import normalize_filter_spec
+from extraction.detail import extract_detail_payload
+from extraction.listing import normalize_listing_items
+from extraction.repository import DetailRepository
 
 ROOT = Path(__file__).resolve().parents[1]
 DB = ROOT / "divar_assistant.db"
@@ -90,6 +93,9 @@ class BrowserWorker:
                     elif cmd[0] == "collect":
                         requested_limit = cmd[1] if len(cmd) > 1 else None
                         self.collect(requested_limit)
+                    elif cmd[0] == "extract_details":
+                        if not self.collecting and not self.processing:
+                            self.extract_details()
                     elif cmd[0] == "keyword_search":
                         try:
                             self.search_keyword(cmd[1])
@@ -203,8 +209,9 @@ class BrowserWorker:
 
                 state = self._read_listing_state()
                 items = state.get("items")
-                if items is None:
+                if not items:
                     items = state.get("links", [])
+                items = normalize_listing_items(items)
                 matching, observed = collect_matching_ad_items(
                     items, seen, limit - len(found),
                     include_keywords, exclude_keywords,
@@ -398,6 +405,74 @@ class BrowserWorker:
             return
         self.config["_keyword_search"] = keyword
         self.collect()
+
+    def extract_details(self):
+        """Extract public detail metadata for the current URL list; never send messages."""
+        if not self.ads:
+            self.emit("status", "ابتدا فهرست آگهی‌ها را جمع‌آوری کنید.")
+            return
+        if self.rate_limited.is_set():
+            self.emit("details_stopped", {"records": 0, "errors": 0, "reason": "http_429"})
+            return
+        output_path = self.config.get("_extracted_details_file")
+        if not output_path:
+            self.emit("error", "مسیر ذخیره جزئیات این پروفایل تنظیم نشده است.")
+            return
+        repository = DetailRepository(output_path)
+        records, errors = 0, 0
+        total = len(self.ads)
+        self.emit("status", f"استخراج جزئیات {total} آگهی شروع شد؛ برای توقف از دکمه توقف استفاده کنید.")
+        try:
+            for index, url in enumerate(list(dict.fromkeys(self.ads)), 1):
+                if self.stop_event.is_set():
+                    self.emit("details_stopped", {"records": records, "errors": errors, "reason": "user"})
+                    return
+                if self.rate_limited.is_set():
+                    self.emit("details_stopped", {"records": records, "errors": errors, "reason": "http_429"})
+                    return
+                try:
+                    self.emit("detail_progress", f"{index}/{total}: دریافت جزئیات آگهی...")
+                    self.page.goto(url, wait_until="domcontentloaded", timeout=45000)
+                    if self.rate_limited.is_set():
+                        self.emit("details_stopped", {"records": records, "errors": errors, "reason": "http_429"})
+                        return
+                    if not valid_ad(self.page.url) or identifier(self.page.url) != identifier(url):
+                        raise ValueError("صفحه بازشده با شناسه آگهی انتخابی تطابق ندارد.")
+                    # Divar is a hydrated SPA: domcontentloaded is not a
+                    # guarantee that the actual ad payload has rendered.
+                    try:
+                        self.page.wait_for_function(
+                            """() => {
+                                const title = (document.querySelector('h1')?.innerText ||
+                                    document.querySelector('meta[property="og:title"]')?.content ||
+                                    document.title || '').trim();
+                                const hasAdSchema = Array.from(
+                                    document.querySelectorAll('script[type="application/ld+json"]')
+                                ).some((node) => /Apartment|Product|RealEstateListing/i.test(node.textContent || ''));
+                                return (title && title !== 'سایت دیوار') || hasAdSchema;
+                            }""",
+                            timeout=10000,
+                        )
+                    except PlaywrightTimeoutError:
+                        pass
+                    if self.stop_event.is_set():
+                        self.emit("details_stopped", {"records": records, "errors": errors, "reason": "user"})
+                        return
+                    record = extract_detail_payload(self.page, url)
+                    if record.get("title", "").strip() in ("", "سایت دیوار"):
+                        raise ValueError("صفحه آگهی بارگذاری نشد یا دیوار صفحه عمومی/محدودیت نمایش داده است؛ رکورد ناقص ذخیره نشد.")
+                    repository.append(record)
+                    records += 1
+                    self.emit("detail_progress", f"{index}/{total}: جزئیات ذخیره شد.")
+                except PlaywrightTimeoutError:
+                    errors += 1
+                    self.emit("detail_progress", f"{index}/{total}: مهلت بارگذاری تمام شد؛ این آگهی رد شد.")
+                except Exception as exc:
+                    errors += 1
+                    self.emit("detail_progress", f"{index}/{total}: استخراج این آگهی ناموفق بود: {exc}")
+            self.emit("details_complete", {"records": records, "errors": errors, "path": str(output_path)})
+        except Exception as exc:
+            self.emit("error", f"خطا در ذخیره جزئیات آگهی‌ها: {exc}")
 
     def inspect_dom(self):
         """Save a privacy-conscious inventory of visible interactive controls on the current page."""
