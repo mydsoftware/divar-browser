@@ -80,7 +80,7 @@ def validate_catalog(catalog: dict) -> list[str]:
         if (not isinstance(declared_depth, int) or isinstance(declared_depth, bool)
                 or declared_depth < 1):
             errors.append("limits.max_depth باید عدد صحیح مثبت باشد.")
-        elif actual_depth > declared_depth:
+        elif catalog.get("complete") is True and actual_depth > declared_depth:
             errors.append(
                 f"عمق واقعی درخت ({actual_depth}) از limits.max_depth ({declared_depth}) بیشتر است."
             )
