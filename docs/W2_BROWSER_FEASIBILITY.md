@@ -60,6 +60,10 @@ python tools/android_browser_probe.py > android-browser-probe.json
 - **PASS WebView:** wrapper اختصاصی Android با WebView قابل اتکا ساخته و bridge آن با محدودیت origin، دسترسی حداقلی و lifecycle آزمایش شود.
 - **FAIL/INCONCLUSIVE:** صرف نصب موفق Python/Playwright، وجود Chrome در گوشی، یا پاسخ‌ندادن پورت‌ها، به معنی سازگاری نیست.
 
+## نتیجه CI
+
+GitHub Actions run `51917575148` با وضعیت Success؛ compileall موفق و 142 تست از 142 تست با نتیجه OK. این CI تست‌های adapter و سازگاری کد را تأیید می‌کند، نه اجرای واقعی Chrome روی Windows یا Android.
+
 ## محدودیت اجرای فعلی
 
 این محیط دسترسی اجرایی به Galaxy A54 و Windows desktop کاربر ندارد. بنابراین CI فقط تست‌های واحد adapter و probe را اجرا می‌کند. آزمون نهایی Android و Chrome واقعی Windows باید روی دستگاه‌های هدف انجام شود و نتیجه آن با خروجی ثبت‌شده تأیید شود.
