@@ -38,17 +38,23 @@
 
 ## فاز W2 — امکان‌سنجی مستقل Browser Adapter
 
+**وضعیت: آداپتر Windows و ابزار تشخیص Android پیاده‌سازی شده؛ تأیید نهایی Android منتظر اجرای Probe روی Galaxy A54 است.**
+
 ### Windows
-- [ ] اجرای headless/headful کنترل‌شده با Playwright.
-- [ ] مدیریت چرخه‌عمر context و پروفایل متعلق به همان نصب.
-- [ ] تست لاگین دستی و حفظ نشست بدون انتقال کوکی.
+- [x] جداسازی adapter اختصاصی Playwright با capability report.
+- [x] اتصال BrowserWorker پیش‌فرض به Windows adapter با حفظ تزریق factory و BrowserManager قدیمی.
+- [x] تست lifecycle و رد اجرای adapter روی سیستم‌عامل غیر Windows.
+- [ ] smoke test واقعی Chrome، ورود دستی و حفظ نشست روی Windows هدف.
 
 ### Android
-- [ ] بررسی نصب و اجرای Python/Termux و وابستگی‌های مرورگر.
+- [x] ساخت ابزار read-only تشخیص Python/ABI، باینری مرورگر، ماژول‌ها، CDP loopback و WebView DevTools sockets.
+- [ ] بررسی نصب و اجرای Python/Termux و وابستگی‌های مرورگر روی دستگاه هدف.
 - [ ] آزمون Playwright و Chromium سازگار با معماری دستگاه.
 - [ ] بررسی امکان اتصال امن به مرورگر محلی از طریق CDP، فقط در صورت پشتیبانی واقعی.
 - [ ] ثبت محدودیت‌های Android، مصرف RAM، lifecycle و اجرای پس‌زمینه.
 - [ ] انتخاب adapter نهایی بر اساس نتیجه تست؛ عدم فرض سازگاری از پیش.
+
+گزارش و دستور اجرای Probe: [W2_BROWSER_FEASIBILITY.md](W2_BROWSER_FEASIBILITY.md).
 
 ## فاز W3 — API محلی و مدیریت کارها
 
