@@ -17,14 +17,14 @@ python -m webapp.run
 - رویدادهای زنده از WebSocket و replay رویدادهای ذخیره‌شده.
 - فهرست، ایجاد، تغییر نام، انتخاب و حذف پروفایل.
 - مشاهده نتایج JSONL و دریافت JSONL/Excel مختص پروفایل.
-- نمایش رجیستری دسته‌بندی‌ها و وضعیت کاتالوگ شهری.
+- مرور درخت واقعی کاتالوگ شهر دزفول با ۲۳۶ گره تأییدشده، جست‌وجو در عنوان/شناسه/URL، حفظ مسیر والدها و انتخاب نشانی دقیق دسته.
 
 ## API افزوده‌شده
 - `GET /`, `GET /static/*`
 - `GET /api/profiles`, `POST /api/profiles`
 - `PATCH /api/profiles/{profile_id}`, `POST /api/profiles/{profile_id}/active`
 - `DELETE /api/profiles/{profile_id}`
-- `GET /api/categories`, `GET /api/results`
+- `GET /api/categories`, `GET /api/categories/tree?city=dezful&q=...`, `GET /api/results`
 - `GET /api/exports/jsonl`, `GET /api/exports/excel`
 
 APIهای Job و WebSocket فاز W3 حفظ شده‌اند.
