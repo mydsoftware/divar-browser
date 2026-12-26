@@ -71,6 +71,16 @@ class JobApiTests(unittest.TestCase):
         self.client = TestClient(create_app(self.tmp.name, worker_factory=FakeWorker), base_url="http://127.0.0.1:8765")
 
     def tearDown(self):
+        manager = self.client.app.state.job_manager
+        active_id = manager.active_job_id
+        if active_id:
+            try:
+                manager.stop(active_id)
+            except RuntimeError:
+                pass
+            deadline = time.time() + 3
+            while time.time() < deadline and manager.store.get(active_id)["status"] in {"running", "stopping"}:
+                time.sleep(0.05)
         self.client.close()
         self.tmp.cleanup()
 
@@ -82,8 +92,9 @@ class JobApiTests(unittest.TestCase):
     def test_start_commands_and_stop_lifecycle(self):
         job_id = self.start()
         self.assertEqual(self.client.post(f"/api/jobs/{job_id}/commands", json={"command": "collect", "value": 10}).status_code, 200)
-        denied = self.client.post(f"/api/jobs/{job_id}/commands", json={"command": "process"})
-        self.assertEqual(denied.status_code, 400)
+        for forbidden in ("process", "process_one", "process_urls"):
+            denied = self.client.post(f"/api/jobs/{job_id}/commands", json={"command": forbidden})
+            self.assertEqual(denied.status_code, 400, forbidden)
         self.assertEqual(self.client.post(f"/api/jobs/{job_id}/stop").status_code, 200)
         deadline = time.time() + 3
         while time.time() < deadline and self.client.get(f"/api/jobs/{job_id}").json()["status"] in {"running", "stopping"}:
