@@ -8,7 +8,7 @@
   "stopped_reason": null,
   "limits": {
     "max_pages": 300,
-    "max_depth": 8,
+    "max_depth": 9,
     "delay_seconds": 1.5
   },
   "summary": {
