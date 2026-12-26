@@ -120,7 +120,7 @@ class JobStore:
         with self._lock, closing(self._connect()) as db:
             rows = db.execute("SELECT id FROM jobs WHERE status IN ('starting','running','stopping')").fetchall()
             stamp = _now()
-            db.execute("UPDATE jobs SET status='interrupted',updated_at=?,error=? WHERE status IN ('starting','running','stopping')",
+            db.execute("UPDATE jobs SET status='interrupted',updated_at=?,error=?,operation_status=CASE WHEN operation_status IN ('queued','running') THEN 'interrupted' ELSE operation_status END WHERE status IN ('starting','running','stopping')",
                        (stamp, "برنامه پیش از پایان کار متوقف یا راه‌اندازی مجدد شده است؛ ادامه خودکار انجام نشد."))
             for row in rows:
                 db.execute("INSERT INTO job_events(job_id,created_at,kind,payload_json) VALUES(?,?,?,?)",
