@@ -48,7 +48,7 @@ def create_app(data_root: str | Path | None = None, *, worker_factory=None,
     root = Path(data_root or default_data_root()).expanduser().resolve()
     # Bundled, read-only catalogs belong to the application source/package, not the
     # per-installation mutable data directory (LOCALAPPDATA on Windows).
-    catalog_root = Path(catalog_root or Path(__file__).resolve().parents[1]).expanduser().resolve()
+    catalog_root = Path(catalog_root or root).expanduser().resolve()
     app = FastAPI(
         title="MYD Divar Browser Local API",
         version="0.4.0",
