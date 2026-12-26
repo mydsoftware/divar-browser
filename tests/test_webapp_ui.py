@@ -42,9 +42,37 @@ class WebUiApiTests(unittest.TestCase):
         self.assertIn('collected = self.collect(spec["target_count"])', worker)
         self.assertIn('if collected and self.ads', worker)
         self.assertIn('self.extract_details()', worker)
-        self.assertIn('["detail_progress","details_stopped","collection_complete"].includes(e.kind)', script)
+        self.assertIn('["detail_progress","details_stopped","collection_complete","details_complete"].includes(e.kind)', script)
+        self.assertIn('activeOperation', script)
+        self.assertIn('operationLabel(job.operation_status||"idle")', script)
+        self.assertIn('sessionLabel(job.status)', script)
         self.assertIn('loadResults().catch(()=>{})', script)
         self.assertIn('loadResults().catch(()=>{})},5000)', script)
+
+    def test_job_store_tracks_operation_separately_from_browser_session(self):
+        from webapp.jobs import JobStore
+        store = JobStore(self.root / "jobs.sqlite3")
+        store.create("job-operation-state", {"group_url": "https://divar.ir/s/dezful"})
+        initial = store.get("job-operation-state")
+        self.assertEqual(initial["status"], "starting")
+        self.assertEqual(initial["operation_status"], "idle")
+        self.assertIsNone(initial["operation_command"])
+
+        store.update("job-operation-state", "running")
+        store.update_operation("job-operation-state", "queued", "run_filter")
+        queued = store.get("job-operation-state")
+        self.assertEqual(queued["status"], "running")
+        self.assertEqual(queued["operation_status"], "queued")
+        self.assertEqual(queued["operation_command"], "run_filter")
+
+        store.update_operation("job-operation-state", "running")
+        store.update_operation("job-operation-state", "completed")
+        completed = store.get("job-operation-state")
+        self.assertEqual(completed["status"], "running")
+        self.assertEqual(completed["operation_status"], "completed")
+        listed = store.list()
+        self.assertEqual(listed[0]["operation_status"], "completed")
+        self.assertEqual(listed[0]["operation_command"], "run_filter")
 
     def test_profile_lifecycle_isolated_from_legacy_manifest(self):
         legacy = self.root / "profiles.json"
