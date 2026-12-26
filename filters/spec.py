@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from pathlib import Path
 from urllib.parse import urlparse
 
 from categories import normalize_filter_values, validate_category_selection
@@ -84,6 +85,20 @@ def normalize_filter_spec(data):
         breadcrumb = [" ".join(str(part).split()).strip() for part in raw_breadcrumb]
         if any(not part or len(part) > 120 for part in breadcrumb) or breadcrumb[-1] != category_title:
             raise ValueError("مسیر دسته‌بندی با عنوان انتخاب‌شده تطابق ندارد.")
+        # Resolve the submitted identity against the bundled, verified catalog.
+        # The client cannot pair an arbitrary /s/ URL with a fabricated category ID.
+        from categories.explorer import category_path, load_city_catalog
+        try:
+            catalog_root = Path(__file__).resolve().parents[1]
+            catalog = load_city_catalog(catalog_root, category_city)
+            node = next(item for item in catalog.get("nodes", []) if item.get("id") == category_node_id)
+            canonical_path = [item.get("title", "") for item in category_path(catalog, category_node_id)]
+        except (OSError, ValueError, KeyError, StopIteration) as exc:
+            raise ValueError("دسته انتخاب‌شده در کاتالوگ نصب‌شده وجود ندارد.") from exc
+        if node.get("verified") is not True or node.get("url") != search_url:
+            raise ValueError("نشانی یا وضعیت تأیید دسته با کاتالوگ تطابق ندارد.")
+        if node.get("title") != category_title or canonical_path != breadcrumb:
+            raise ValueError("شناسه، عنوان و مسیر دسته‌بندی با کاتالوگ تطابق ندارند.")
         category_id = ""
         subcategory_id = ""
         category_fields = {}
