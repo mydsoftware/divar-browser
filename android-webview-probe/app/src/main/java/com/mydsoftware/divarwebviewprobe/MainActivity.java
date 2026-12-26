@@ -109,7 +109,7 @@ public final class MainActivity extends Activity {
                 while ((line = r.readLine()) != null) b.append(line);
                 r.close();
                 body = b.toString();
-                localApiReachable = code == 200 && body.contains("\\"ok\\":true");
+                localApiReachable = code == 200 && body.contains("\"ok\":true");
             } catch (Exception e) {
                 localApiReachable = false;
                 body = e.getClass().getSimpleName() + ": " + e.getMessage();
