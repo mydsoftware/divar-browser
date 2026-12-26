@@ -719,6 +719,7 @@ class App(tk.Tk):
                 if kind in ("status", "progress"):
                     if kind == "status" and value == "برنامه متوقف شد.":
                         self._collection_pending = False
+                        self._details_pending = False
                         self._finish_active_run(
                             "stopped", self._extracted_result_count(), "worker_stopped"
                         )
@@ -785,6 +786,7 @@ class App(tk.Tk):
                     self.status.set(value)
                 elif kind == "error":
                     self._collection_pending = False
+                    self._details_pending = False
                     self._finish_active_run("failed", len(self.ads), value)
                     self.status.set(value)
                     messagebox.showerror("خطا", value)
