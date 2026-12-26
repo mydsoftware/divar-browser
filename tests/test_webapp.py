@@ -95,6 +95,12 @@ class JobApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201, response.text)
         return response.json()["id"]
 
+    def test_json_responses_declare_utf8_charset(self):
+        response = self.client.get("/api/categories/tree?city=dezful&q=کالای دیجیتال")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIn("charset=utf-8", response.headers.get("content-type", "").lower())
+        self.assertEqual(response.json()["query"], "کالای دیجیتال")
+
     def test_bundled_category_catalog_is_available_outside_user_data_root(self):
         # The catalog is shipped with the application; user data remains isolated
         # under the temporary per-installation root.
