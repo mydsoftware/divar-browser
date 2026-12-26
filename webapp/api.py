@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 from typing import Any
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
@@ -147,16 +147,75 @@ def create_app(data_root: str | Path | None = None, *, worker_factory=None,
         if catalog_path.is_file():
             try:
                 loaded = load_city_catalog(root, "dezful")
+                depths = [node.get("depth", 0) for node in loaded.get("nodes", [])]
+                actual_depth = max(depths, default=0)
+                declared_depth = (loaded.get("limits") or {}).get("max_depth")
                 catalog = {
                     "available": True,
                     "city": loaded.get("city"),
                     "node_count": len(loaded.get("nodes", [])),
                     "verified": sum(1 for node in loaded.get("nodes", []) if node.get("verified")),
                     "complete": loaded.get("complete") is True,
+                    "max_depth": actual_depth,
+                    "declared_max_depth": declared_depth,
+                    "depth_consistent": declared_depth is None or declared_depth >= actual_depth,
                 }
             except (OSError, ValueError):
                 catalog["invalid"] = True
         return {"registry": CATEGORIES, "catalog": catalog}
+
+    @app.get("/api/categories/tree")
+    def category_tree(city: str = "dezful", q: str = Query(default="", max_length=120)):
+        # Only catalogs explicitly installed with this application are addressable.
+        if city != "dezful":
+            raise HTTPException(status_code=404, detail="کاتالوگ این شهر در این نسخه موجود نیست.")
+        from categories.explorer import (
+            catalog_path_for_city, load_city_catalog, matching_node_ids,
+        )
+        catalog_path = catalog_path_for_city(root, city)
+        if not catalog_path.is_file():
+            raise HTTPException(status_code=404, detail="کاتالوگ دسته‌بندی دزفول نصب نشده است.")
+        try:
+            catalog = load_city_catalog(root, city)
+        except (OSError, ValueError) as exc:
+            raise HTTPException(status_code=503, detail="کاتالوگ دسته‌بندی نامعتبر یا غیرقابل‌خواندن است.") from exc
+
+        nodes = catalog.get("nodes", [])
+        by_id = {node["id"]: node for node in nodes}
+        visible_ids = matching_node_ids(catalog, q)
+        def serialize(node_id: str, ancestors: list[str], visited: frozenset[str]):
+            if node_id in visited:
+                raise HTTPException(status_code=503, detail="چرخه در ساختار درخت دسته‌بندی شناسایی شد.")
+            node = by_id[node_id]
+            path = ancestors + [node.get("title", node_id)]
+            return {
+                "id": node_id,
+                "title": node.get("title", node_id),
+                "url": node.get("url"),
+                "parent_id": node.get("parent_id"),
+                "depth": node.get("depth"),
+                "is_leaf": node.get("is_leaf"),
+                "verified": node.get("verified") is True,
+                "status": node.get("status"),
+                "breadcrumb": path,
+                "children": [
+                    serialize(child_id, path, visited | {node_id})
+                    for child_id in node.get("children", [])
+                    if child_id in visible_ids and child_id in by_id
+                ],
+            }
+        roots = [
+            serialize(node["id"], [], frozenset())
+            for node in nodes
+            if node.get("parent_id") is None and node["id"] in visible_ids
+        ]
+        return {
+            "city": city,
+            "query": q,
+            "total": len(nodes),
+            "visible": len(visible_ids),
+            "roots": roots,
+        }
 
     def profile_paths(profile_id):
         try:
