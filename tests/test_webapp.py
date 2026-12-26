@@ -82,6 +82,12 @@ class JobApiTests(unittest.TestCase):
             while time.time() < deadline and manager.store.get(active_id)["status"] in {"running", "stopping"}:
                 time.sleep(0.05)
         self.client.close()
+
+        manager.service.join(timeout=3)
+
+        if manager._monitor_thread is not None:
+            manager._monitor_thread.join(timeout=3)
+
         self.tmp.cleanup()
 
     def start(self):

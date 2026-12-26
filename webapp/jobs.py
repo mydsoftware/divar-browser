@@ -187,6 +187,7 @@ class JobManager:
 
     def _monitor(self, job_id: str):
         had_error = False
+
         while not self._monitor_stop.is_set():
             try:
                 event = self.service.events.get(timeout=0.2)
@@ -194,17 +195,34 @@ class JobManager:
                 if not self.service.is_running:
                     break
                 continue
+
             kind, value = event
             self.store.add_event(job_id, kind, value)
+
             if kind == "error":
                 had_error = True
+
         previous = self.store.get(job_id) or {}
-        status = "failed" if had_error else ("stopped" if previous.get("status") == "stopping" else "completed")
-        self.store.update(job_id, status)
-        self.store.add_event(job_id, "job_finished", {"status": status})
+
+        status = (
+            "failed"
+            if had_error
+            else "stopped"
+            if previous.get("status") == "stopping"
+            else "completed"
+        )
+
+        self.store.add_event(
+            job_id,
+            "job_finished",
+            {"status": status},
+        )
+
         with self._lock:
             if self._active_job_id == job_id:
                 self._active_job_id = None
+
+        self.store.update(job_id, status)
 
     def command(self, job_id: str, kind: str, value: Any = None):
         if kind not in ALLOWED_COMMANDS:
