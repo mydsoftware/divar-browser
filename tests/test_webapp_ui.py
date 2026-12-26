@@ -76,6 +76,28 @@ class WebUiApiTests(unittest.TestCase):
         self.assertEqual(listed[0]["operation_status"], "completed")
         self.assertEqual(listed[0]["operation_command"], "run_filter")
 
+    def test_job_manager_maps_operation_events_without_ending_browser_session(self):
+        from webapp.jobs import JobManager
+        manager = JobManager(self.root / "manager", worker_factory=lambda *args: None)
+        manager.store.create("job-state-machine", {})
+        manager.store.update("job-state-machine", "running")
+
+        manager._apply_operation_event("job-state-machine", "operation_started",
+                                       {"command": "run_filter"})
+        manager._apply_operation_event("job-state-machine", "collection_complete", 4)
+        collected = manager.store.get("job-state-machine")
+        self.assertEqual(collected["status"], "running")
+        self.assertEqual(collected["operation_status"], "completed")
+
+        manager._apply_operation_event("job-state-machine", "details_started",
+                                       {"total": 4})
+        manager._apply_operation_event("job-state-machine", "details_complete",
+                                       {"records": 4, "errors": 0})
+        completed = manager.store.get("job-state-machine")
+        self.assertEqual(completed["status"], "running")
+        self.assertEqual(completed["operation_status"], "completed")
+        self.assertEqual(completed["operation_command"], "run_filter")
+
     def test_profile_lifecycle_isolated_from_legacy_manifest(self):
         legacy = self.root / "profiles.json"
         legacy.write_text(json.dumps({"version": 1, "active_profile_id": "default",
