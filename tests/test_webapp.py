@@ -95,6 +95,27 @@ class JobApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 201, response.text)
         return response.json()["id"]
 
+    def test_bundled_category_catalog_is_available_outside_user_data_root(self):
+        # The catalog is shipped with the application; user data remains isolated
+        # under the temporary per-installation root.
+        summary = self.client.get("/api/categories")
+        self.assertEqual(summary.status_code, 200)
+        catalog = summary.json()["catalog"]
+        self.assertTrue(catalog["available"])
+        self.assertEqual(catalog["node_count"], 236)
+        self.assertEqual(catalog["verified"], 236)
+
+        response = self.client.get("/api/categories/tree?city=dezful&q=کالای دیجیتال")
+        self.assertEqual(response.status_code, 200, response.text)
+        tree = response.json()
+        self.assertEqual(tree["total"], 236)
+        self.assertGreater(tree["visible"], 0)
+        self.assertTrue(tree["roots"])
+
+    def test_category_tree_rejects_unbundled_city(self):
+        response = self.client.get("/api/categories/tree?city=tehran")
+        self.assertEqual(response.status_code, 404)
+
     def test_start_commands_and_stop_lifecycle(self):
         job_id = self.start()
         self.assertEqual(self.client.post(f"/api/jobs/{job_id}/commands", json={"command": "collect", "value": 10}).status_code, 200)
