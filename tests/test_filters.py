@@ -48,6 +48,37 @@ class FilterSpecTests(unittest.TestCase):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 validate_search_url(url)
 
+    def test_accepts_verified_catalog_category_without_legacy_registry_mapping(self):
+        value = normalize_filter_spec(sample_filter(
+            search_url="https://divar.ir/s/dezful/real-estate",
+            category_node_id="dezful.real-estate",
+            category_city="dezful",
+            category_title="املاک",
+            category_breadcrumb=["املاک"],
+        ))
+        self.assertEqual(value["category_node_id"], "dezful.real-estate")
+        self.assertEqual(value["category_city"], "dezful")
+        self.assertEqual(value["category_breadcrumb"], ["املاک"])
+        self.assertEqual(value["category_id"], "")
+        self.assertEqual(value["category_fields"], {})
+
+    def test_rejects_forged_catalog_category_or_mismatched_url(self):
+        with self.assertRaises(ValueError):
+            normalize_filter_spec(sample_filter(
+                category_node_id="dezful.not-a-real-category",
+                category_city="dezful",
+                category_title="املاک",
+                category_breadcrumb=["املاک"],
+            ))
+        with self.assertRaises(ValueError):
+            normalize_filter_spec(sample_filter(
+                search_url="https://divar.ir/s/dezful/buy-residential",
+                category_node_id="dezful.real-estate",
+                category_city="dezful",
+                category_title="املاک",
+                category_breadcrumb=["املاک"],
+            ))
+
     def test_rejects_invalid_count_and_conflicting_keywords(self):
         with self.assertRaises(ValueError):
             normalize_filter_spec(sample_filter(target_count=0))
