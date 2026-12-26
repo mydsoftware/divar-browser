@@ -69,6 +69,22 @@ def validate_catalog(catalog: dict) -> list[str]:
             elif child.get("parent_id") != node_id:
                 errors.append(f"رابطه والد/فرزند ناسازگار: {node_id} -> {child_id}")
 
+    limits = catalog.get("limits")
+    if isinstance(limits, dict) and "max_depth" in limits:
+        declared_depth = limits.get("max_depth")
+        actual_depth = max(
+            (node.get("depth", 0) for node in by_id.values()
+             if isinstance(node.get("depth"), int) and not isinstance(node.get("depth"), bool)),
+            default=0,
+        )
+        if (not isinstance(declared_depth, int) or isinstance(declared_depth, bool)
+                or declared_depth < 1):
+            errors.append("limits.max_depth باید عدد صحیح مثبت باشد.")
+        elif actual_depth > declared_depth:
+            errors.append(
+                f"عمق واقعی درخت ({actual_depth}) از limits.max_depth ({declared_depth}) بیشتر است."
+            )
+
     # Detect parent cycles without relying on recursion depth.
     for node_id in by_id:
         seen, current = set(), node_id
