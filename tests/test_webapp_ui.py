@@ -45,6 +45,8 @@ class WebUiApiTests(unittest.TestCase):
         self.assertIn('["detail_progress","details_stopped","collection_complete","details_complete"].includes(e.kind)', script)
         self.assertIn('activeOperation', script)
         self.assertIn('operationLabel(job.operation_status||"idle")', script)
+        self.assertIn('e.kind==="details_started"', script)
+        self.assertIn('e.kind==="operation_finished"', script)
         self.assertIn('sessionLabel(job.status)', script)
         self.assertIn('loadResults().catch(()=>{})', script)
         self.assertIn('loadResults().catch(()=>{})},5000)', script)
