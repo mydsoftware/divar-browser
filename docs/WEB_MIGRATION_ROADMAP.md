@@ -71,7 +71,7 @@
 - [x] ذخیره پایدار job state در SQLite و تبدیل کارهای فعال به interrupted هنگام restart؛ بدون resume خودکار.
 - [x] محدودیت یک Worker فعال در هر نصب و ساخت مسیرها فقط از AppPaths.
 - [x] allowlist فرمان‌ها؛ فرمان‌های process، process_one و process_urls از Web API مسدود هستند.
-- [ ] اجرای موفق CI و regression suite کامل.
+- [x] اجرای موفق CI و regression suite کامل؛ workflow شماره 265 با نتیجه Success.
 - [ ] تست عملی API و بازکردن Chrome روی Windows هدف.
 
 جزئیات: W3_LOCAL_API.md. Android در این مرحله متوقف است و Probe آن حذف یا تغییر داده نشده.
