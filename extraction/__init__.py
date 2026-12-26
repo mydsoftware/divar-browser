@@ -1,0 +1,1 @@
+"""Public ad extraction helpers."""
