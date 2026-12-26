@@ -210,7 +210,9 @@ class JobManager:
                 had_error = True
         previous = self.store.get(job_id) or {}
         status = "failed" if had_error else "stopped" if previous.get("status") == "stopping" else "completed"
-        self.store.add_event(job_id, "job_finished", {"status": status})
+        finished_payload = {"status": status}
+        self.store.add_event(job_id, "job_finished", finished_payload)
+        self._apply_operation_event(job_id, "job_finished", finished_payload)
         with self._lock:
             if self._active_job_id == job_id:
                 self._active_job_id = None
