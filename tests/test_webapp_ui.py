@@ -126,6 +126,7 @@ class WebUiApiTests(unittest.TestCase):
         script = (Path(__file__).parents[1] / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
         self.assertIn("socketJobId", script)
         self.assertIn("socketGeneration", script)
+        self.assertIn("eventCursors[id]||0", script)
         self.assertIn("activeJob?.id!==id", script)
 
     def test_results_and_exports_are_profile_scoped(self):
