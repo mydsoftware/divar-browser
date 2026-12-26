@@ -32,7 +32,7 @@
 - [x] استخراج task orchestration به `ApplicationService`.
 - [x] حفظ `ApplicationController` به‌عنوان facade سازگار Tkinter.
 - [x] افزودن تست مستقل lifecycle و جداسازی مسیرهای داده.
-- [ ] اجرای regression suite و بررسی نتیجه CI.
+- [x] اجرای regression suite و بررسی نتیجه CI: GitHub Actions موفق، 139 تست.
 
 جزئیات: [W1_CORE_EXTRACTION.md](W1_CORE_EXTRACTION.md).
 
