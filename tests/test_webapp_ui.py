@@ -76,6 +76,30 @@ class WebUiApiTests(unittest.TestCase):
         self.assertEqual(listed[0]["operation_status"], "completed")
         self.assertEqual(listed[0]["operation_command"], "run_filter")
 
+    def test_job_store_migrates_existing_database_without_losing_jobs(self):
+        import sqlite3
+        from webapp.jobs import JobStore
+        path = self.root / "legacy-jobs.sqlite3"
+        with sqlite3.connect(path) as db:
+            db.execute("""
+                CREATE TABLE jobs (
+                    id TEXT PRIMARY KEY, status TEXT NOT NULL, created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL, config_json TEXT NOT NULL DEFAULT '{}', error TEXT
+                )
+            """)
+            db.execute(
+                "INSERT INTO jobs(id,status,created_at,updated_at,config_json,error) VALUES(?,?,?,?,?,?)",
+                ("legacy-job", "running", "2026-01-01T00:00:00+00:00",
+                 "2026-01-01T00:00:00+00:00", "{}", None),
+            )
+            db.commit()
+
+        store = JobStore(path)
+        migrated = store.get("legacy-job")
+        self.assertEqual(migrated["status"], "interrupted")
+        self.assertEqual(migrated["operation_status"], "idle")
+        self.assertIsNone(migrated["operation_command"])
+
     def test_job_manager_maps_operation_events_without_ending_browser_session(self):
         from webapp.jobs import JobManager
         manager = JobManager(self.root / "manager", worker_factory=lambda *args: None)
