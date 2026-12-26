@@ -107,6 +107,9 @@ class BrowserWorker:
                     except queue.Empty:
                         continue
 
+                    if cmd[0] in {"diagnose", "collect", "extract_details", "run_filter", "keyword_search"}:
+                        self.emit("operation_started", {"command": cmd[0]})
+
                     if cmd[0] == "diagnose":
                         self.inspect_dom()
                     elif cmd[0] == "collect":
